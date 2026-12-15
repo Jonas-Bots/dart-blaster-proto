@@ -34,9 +34,9 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v7.1</p>
+  <p class="sub">Top-down toy blaster prototype v8</p>
   <div class="modes">
-    <div class="mode"><h2>Arena</h2><p>Free-for-all against 5 bots. Tag as many as you can, don't get tagged. 5 darts, pick them back up.</p>
+    <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
     <div class="mode"><h2>Extraction</h2><p>3 attackers vs 4 defenders. Attackers carry the artifact from A to B. Defenders stop them before the 3:00 clock runs out.</p>
       <button data-mode="extract" data-role="atk">Attack (3)</button><button class="alt" data-mode="extract" data-role="def">Defend (4)</button></div>
@@ -270,6 +270,8 @@ function loadMap(key){
 loadMap(selMap);
 const cellC=([i,j])=>({x:(i+.5)*T,y:(j+.5)*T});
 function randomOpen(){ return cellC(pick(openCells)); }
+// arena team spawns: team 1 on the left third, team 2 on the right third
+function sideOpen(team){ const L=openCells.filter(c=>team===1?c[0]<20:c[0]>43); return cellC(pick(L.length?L:openCells)); }
 
 // ======================= GEOMETRY =======================
 function collideCircle(e,r){
@@ -404,11 +406,12 @@ function startGame(m,r){
   ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[];
   game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''};
   if(mode==='arena'){
-    const sp=randomOpen(); player=makeEnt(sp.x,sp.y,0,{isPlayer:true,color:TEAMCOL.me,name:'You'}); ents.push(player);
-    applyClass(player,playerClass); const tm=tierMix(5), cm=classMix(5);
-    for(let i=0;i<5;i++){ let p; do{p=randomOpen();}while(dist2(p.x,p.y,player.x,player.y)<800*800);
-      ents.push(applyClass(makeEnt(p.x,p.y,i+1,{name:NAMES[i],sk:tm[i]}),cm[i])); }
-    scatterDarts(22);
+    game.limit=180; game.tags={1:0,2:0}; game.tagGoal=30;
+    const sp=sideOpen(1); player=makeEnt(sp.x,sp.y,1,{isPlayer:true,color:TEAMCOL.me,name:'You',face:0}); ents.push(player);
+    applyClass(player,playerClass); const tm=tierMix(9), cm=classMix(9);
+    for(let i=0;i<9;i++){ const team=i<4?1:2, p=sideOpen(team);
+      ents.push(applyClass(makeEnt(p.x,p.y,team,{name:NAMES[i%NAMES.length],sk:tm[i],color:team===1?TEAMCOL.ally:TEAMCOL.foe,face:team===1?0:Math.PI}),cm[i])); }
+    scatterDarts(30);
   } else if(mode==='extract'){
     game.limit=180;
     const myTeam = role==='atk'?1:2;
@@ -581,6 +584,7 @@ function hit(s,by,dmg=1){
   s.ammo=0;
   for(let i=0;i<18;i++) particles.push({x:s.x,y:s.y,vx:rand(-220,220),vy:rand(-220,220),t:.6,c:s.color,r:4});
   if(artifact && artifact.carrier===s){ artifact.carrier=null; artifact.home=false; artifact.x=s.x; artifact.y=s.y; artifact.dropT=0; }
+  if(mode==='arena' && by && isFoe(by,s)) game.tags[by.team]++;
   if(by===player && s!==player){ game.score++; popups.push({x:s.x,y:s.y-40,t:1.2,txt:'TAGGED!',c:'#ffd32a'}); }
   if(s===player) game.outs++;
   if(s.lives<=0) s.out=true;
@@ -590,6 +594,7 @@ function hit(s,by,dmg=1){
 function respawn(s){
   let p;
   if(mode==='extract') p=pick(s.team===1?spawns.atk:spawns.def);
+  else if(mode==='arena'){ for(let i=0;i<60;i++){ p=sideOpen(s.team); if(ents.every(o=>o===s||o.dead||!isFoe(o,s)||dist2(o.x,o.y,p.x,p.y)>600*600)) break; } }
   else { for(let i=0;i<60;i++){ p=randomOpen(); if(ents.every(o=>o===s||o.dead||dist2(o.x,o.y,p.x,p.y)>600*600)) break; } }
   Object.assign(s,{x:p.x,y:p.y,vx:0,vy:0,dead:false,hp:s.maxHp,ammo:s.mag,hitFlash:0,invuln:1,path:null,flashT:0,boostT:0,shieldT:0,qCd:0,eCd:0,infT:0,qdShots:0,scanPulses:0,rampT:0});
 }
@@ -661,6 +666,9 @@ function updateBot(b,dt){
   let foe=null, fd=1e18;
   for(const o of ents){ if(o===b||!isFoe(b,o)||o.dead) continue; if(canSee(b,o)){ const d=dist2(b.x,b.y,o.x,o.y); if(d<fd){fd=d;foe=o;} } }
   if(foe!==b.foe) b.seeT=0; b.foe=foe;
+  if(!foe && mode!=='hns'){ b.shareT=(b.shareT||0)-dt; if(b.shareT<=0){ b.shareT=0.25; let bd=1e18;
+    for(const a of ents){ if(a===b||a.dead||isFoe(a,b)) continue; for(const o of ents){ if(o.dead||!isFoe(b,o)||!canSee(a,o)) continue;
+      const d=dist2(b.x,b.y,o.x,o.y); if(d<bd){ bd=d; b.lastSeen={x:o.x,y:o.y,t:1.5}; } } } } }
   if(!foe && !b.lastSeen) for(const sc of scanners){ if(sc.team!==b.team) continue; for(const o of ents){ if(o.dead||!isFoe(b,o)) continue;
     if(dist2(o.x,o.y,sc.x,sc.y)<(CFG.coneLenHip/2)**2 && lineOfSight(sc.x,sc.y,o.x,o.y)){ b.lastSeen={x:o.x,y:o.y,t:2}; break; } } }
   if(b.heard) { b.heard.t-=dt; if(b.heard.t<=0) b.heard=null; }
@@ -770,6 +778,9 @@ function strategicGoal(b){
 // ======================= UPDATE: WORLD =======================
 function update(dt){
   game.time+=dt;
+  if(mode==='arena' && game.tags && !game.over){ const a=game.tags[1], b=game.tags[2];
+    if(a>=game.tagGoal||b>=game.tagGoal||game.time>=game.limit){
+      endGame(a>b, a>b?`Your team won ${a} to ${b}.`:a<b?`The other team won ${b} to ${a}.`:`Draw, ${a} to ${b}.`); } }
   if(mode==='hns' && game.hidePhase>0){ game.hidePhase-=dt; if(game.hidePhase<=0){ for(const e of ents) e.frozen=false; game.msg='The Seeker is coming!'; game.msgT=2.5; } }
   updatePlayer(dt);
   for(const e of ents) if(!e.isPlayer) updateBot(e,dt);
@@ -970,6 +981,9 @@ function render(){
   if(!blind) for(const sc of scanners){ if(sc.team!==p.team) continue; const L=CFG.coneLenHip/2;
     exF.push({x:sc.x,y:sc.y,len:L,poly:visionPoly(sc.x,sc.y,0,L,Math.PI,true).slice(1)});
     exW.push({x:sc.x,y:sc.y,len:L,poly:visionPoly(sc.x,sc.y,0,L,Math.PI,false).slice(1)}); }
+  if(!blind && mode!=='hns') for(const a of ents){ if(a===p||a.dead||isFoe(a,p)) continue; const L=a.coneLen;
+    exF.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,true)});
+    exW.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,false)}); }
   buildMask(maskA,mactx,blurC,bctx,polyF,len,p,exF);
   buildMask(maskB,mbctx,blurW,bwctx,polyW,len,p,exW);
   const fullW=W*DPR, fullH=H*DPR;
@@ -1061,7 +1075,7 @@ function drawHUD(inSmoke,blind){
   ctx.textAlign='center'; ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,W/2-200,10,400,40,12); ctx.fill(); ctx.font='bold 17px system-ui';
   const mmss=t=>{ t=Math.max(0,Math.ceil(t)); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; };
   let status='';
-  if(mode==='arena') status=`ARENA   Tags ${game.score}   Outs ${game.outs}`;
+  if(mode==='arena') status=`ARENA 5v5   ${mmss(game.limit-game.time)}   Your team ${game.tags[1]}  vs  ${game.tags[2]}   (first to ${game.tagGoal})   Your tags ${game.score}`;
   if(mode==='extract'){ const A=artifact; const st=A.carrier?(A.carrier.team===p.team?(A.carrier===p?'YOU HAVE IT':'ALLY HAS IT'):'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
     status=`${p.team===1?'ATTACK':'DEFEND'}   ${mmss(game.limit-game.time)}   Artifact: ${st}`; }
   if(mode==='hns'){ const left=ents.filter(e=>e.team===2&&!e.out).length, sk=ents.find(e=>e.team===1);
