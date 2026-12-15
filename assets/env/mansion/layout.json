@@ -604,5 +604,266 @@
    "y": 1210
   }
  ],
- "overlays": []
+ "overlays": [
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 761,
+   "y": 1592
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2127,
+   "y": 119
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 833,
+   "y": 1441
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 775,
+   "y": 1462
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 867,
+   "y": 1533
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 794,
+   "y": 1436
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 788,
+   "y": 1548
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 574,
+   "y": 1503
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 762,
+   "y": 1513
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 761,
+   "y": 1564
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 606,
+   "y": 1441
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 688,
+   "y": 1601
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 517,
+   "y": 1599
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 685,
+   "y": 1432
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 624,
+   "y": 1465
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 916,
+   "y": 1604
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 927,
+   "y": 1438
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2118,
+   "y": 43
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 727,
+   "y": 1568
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 513,
+   "y": 1435
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 927,
+   "y": 1478
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 678,
+   "y": 1566
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 844,
+   "y": 1486
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 593,
+   "y": 1480
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 513,
+   "y": 1484
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 715,
+   "y": 1599
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 567,
+   "y": 1432
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 761,
+   "y": 1440
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 2141,
+   "y": 67
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 881,
+   "y": 1597
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2074,
+   "y": 83
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 562,
+   "y": 1593
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2086,
+   "y": 116
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2202,
+   "y": 86
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2202,
+   "y": 43
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 635,
+   "y": 1442
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 838,
+   "y": 1520
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 644,
+   "y": 1557
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 687,
+   "y": 1481
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 708,
+   "y": 1468
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 518,
+   "y": 1556
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 560,
+   "y": 1558
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2156,
+   "y": 40
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 927,
+   "y": 1512
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 605,
+   "y": 1608
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 674,
+   "y": 1517
+  },
+  {
+   "file": "mansion/obs_rubble_2x2.svg",
+   "x": 865,
+   "y": 1458
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2075,
+   "y": 38
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 2202,
+   "y": 124
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 715,
+   "y": 1441
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 521,
+   "y": 1520
+  },
+  {
+   "file": "mansion/obs_rubble_1x1.svg",
+   "x": 637,
+   "y": 1601
+  }
+ ]
 }

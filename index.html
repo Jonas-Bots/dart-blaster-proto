@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v8</p>
+  <p class="sub">Top-down toy blaster prototype v8.1</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -77,10 +77,10 @@ const CFG = {
   hearFoot: 470, hearDash: 650, hearShot: 1600, hearClack: 520, hearSmoke: 1300,
 };
 const CLASSES={
-  assault:{name:'Assault',dmg:1,mag:5,delay:0.3,q:'smoke',e:'boost',qCd:15,eCd:15,
-    desc:'1 dmg, 5 darts, a shot every 0.3s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
-  sniper:{name:'Sniper',dmg:2,mag:3,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
-    desc:'2 dmg, 3 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
+  assault:{name:'Assault',dmg:1,mag:10,delay:0.3,q:'smoke',e:'boost',qCd:15,eCd:15,
+    desc:'1 dmg, 10 darts, a shot every 0.3s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
+  sniper:{name:'Sniper',dmg:2,mag:5,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
+    desc:'2 dmg, 5 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
   heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
     desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
 };
