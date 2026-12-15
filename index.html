@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v6</p>
+  <p class="sub">Top-down toy blaster prototype v7</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>Free-for-all against 5 bots. Tag as many as you can, don't get tagged. 5 darts, pick them back up.</p>
       <button data-mode="arena">Play</button></div>
@@ -77,14 +77,14 @@ const CFG = {
   hearFoot: 470, hearDash: 650, hearShot: 1600, hearClack: 520, hearSmoke: 1300,
 };
 const CLASSES={
-  assault:{name:'Assault',dmg:1,mag:5,delay:0.5,q:'smoke',e:'boost',qCd:30,eCd:30,
-    desc:'1 dmg, 5 darts, a shot every 0.5s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
-  sniper:{name:'Sniper',dmg:2,mag:3,delay:1,view:1.5,dartMul:2,q:'scan',e:'scanner',qCd:25,eCd:20,
-    desc:'2 dmg, 3 darts, a shot every 1s, +50% view range, 2x dart speed. Q: scan (3 pulses, 1s apart, ping every enemy on the map). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
-  heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'quickdraw',e:'shield',qCd:12,eCd:18,
-    desc:'1 dmg, 20 darts, fire rate spins up from a shot every 0.8s to every 0.1s over 1s. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
+  assault:{name:'Assault',dmg:1,mag:5,delay:0.3,q:'smoke',e:'boost',qCd:15,eCd:15,
+    desc:'1 dmg, 5 darts, a shot every 0.3s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
+  sniper:{name:'Sniper',dmg:2,mag:3,delay:0.8,view:1.5,dartMul:2,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
+    desc:'2 dmg, 3 darts, a shot every 0.8s, +50% view range, 2x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
+  heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
+    desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
 };
-const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',shield:'SHIELD'};
+const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',shield:'SHIELD'};
 const TIERS={ rookie:{name:'Rookie',stars:1,react:.6,err:.09,turn:5,dodge:.15,sight:.8,abil:.5},
               regular:{name:'Regular',stars:2,react:.35,err:.035,turn:8,dodge:.45,sight:.95,abil:1},
               veteran:{name:'Veteran',stars:3,react:.17,err:.01,turn:11.5,dodge:.8,sight:1.05,abil:1.7} };
@@ -181,7 +181,7 @@ function loadArt(name,path,scale=3,white=false){ artPending++; const im=new Imag
     if(--artPending===0) artWaiters.forEach(f=>f()); };
   im.onerror=()=>{ if(--artPending===0) artWaiters.forEach(f=>f()); }; im.src=path; }
 for(const k of ['me','ally','foe','seeker','hider']) loadArt('char_'+k,'assets/sprites/char_'+k+'.svg',4,true);
-for(const k of ['blaster','dart','artifact','grenade','icon_dart','icon_heart','icon_heart_empty','icon_dash','icon_smoke','icon_boost','icon_scan','icon_scanner','icon_flash','icon_shield','icon_quickdraw']) loadArt(k,'assets/sprites/'+k+'.svg',4);
+for(const k of ['blaster','dart','artifact','grenade','icon_dart','icon_heart','icon_heart_empty','icon_dash','icon_smoke','icon_boost','icon_scan','icon_scanner','icon_flash','icon_shield','icon_quickdraw','icon_infammo']) loadArt(k,'assets/sprites/'+k+'.svg',4);
 const ENV=['floor_tile','rug_arena','base_red','base_green','zone_A','zone_B','wall_1','wall_2','wall_3','wall_5','wall_8','crate_1x1','crate_2x2','crate_3x1','crate_1x3','pillar_purple_2x2','pillar_gold_1x1','pillar_gold_2x2'];
 for(const k of ENV) loadArt(k,'assets/env/'+k+'.svg',k.startsWith('wall')||k==='floor_tile'?1:2);
 const MAPFILES=["mansion/base_green.svg", "mansion/base_red.svg", "mansion/decal_debris.svg", "mansion/decal_hall_rug.svg", "mansion/decal_scorch.svg", "mansion/floor.svg", "mansion/obs_column_1x1.svg", "mansion/obs_column_2x2.svg", "mansion/obs_rubble_1x1.svg", "mansion/obs_rubble_2x2.svg", "mansion/obs_sofa_1x3.svg", "mansion/obs_sofa_3x1.svg", "mansion/obs_table_2x2.svg", "mansion/wall_border.svg", "mansion/wall_brick.svg", "mansion/wall_plaster.svg", "mansion/zone_A.svg", "mansion/zone_B.svg", "woods/base_green.svg", "woods/base_red.svg", "woods/crown_lg.svg", "woods/crown_md.svg", "woods/crown_sm.svg", "woods/decal_crater.svg", "woods/decal_puddle.svg", "woods/decal_scorch.svg", "woods/floor.svg", "woods/obs_boulder_1x1.svg", "woods/obs_boulder_2x2.svg", "woods/obs_log_1x3.svg", "woods/obs_log_3x1.svg", "woods/obs_sandbags_2x2.svg", "woods/obs_sandbags_3x1.svg", "woods/obs_stump_1x1.svg", "woods/overlay_rock_md.svg", "woods/overlay_rock_sm.svg", "woods/wall_border.svg", "woods/wall_rock.svg", "woods/wall_treeline.svg", "woods/zone_A.svg", "woods/zone_B.svg"];
@@ -392,7 +392,7 @@ function makeEnt(x,y,team,opts={}){
     hitFlash:0,invuln:0,aiming:false,coneLen:CFG.coneLenHip,stepT:0,speedMul:1,name:'',color:TEAMCOL.foe,
     path:null,pathT:0,target:null,goal:null,seeT:0,foe:null,lastSeen:null,heard:null,strafe:Math.random()<.5?1:-1,stuckT:0,px:x,py:y,
     task:'roam',hideSpot:null,frozen:false,
-    cls:'assault',dmg:1,qCd:rand(0,8),eCd:rand(0,8),boostT:0,shieldT:0,shieldBreak:0,flashT:0,scanPulses:0,scanT:0,rampT:0,trigT:0,sk:TIERS.regular},opts);
+    cls:'assault',dmg:1,qCd:rand(0,8),eCd:rand(0,8),boostT:0,shieldT:0,shieldBreak:0,flashT:0,scanPulses:0,scanT:0,rampT:0,infT:0,qdShots:0,trigT:0,sk:TIERS.regular},opts);
 }
 function applyClass(e,k){ const c=CLASSES[k]; e.cls=k; e.dmg=c.dmg; e.mag=c.mag; e.ammo=c.mag; e.fireDelay=c.delay; e.coneMul=c.view||1; e.dartMul=c.dartMul||1; return e; }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
@@ -505,13 +505,14 @@ function quickDrawShot(s){
 function shoot(s){
   s.trigT=0.12;
   if(s.dead||s.frozen||s.fireT>0||s.dashT>0) return;
-  if(s.ammo<=0){ if(s.isPlayer&&mouse.lPressed){ sfx('empty',0.4,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'empty!',c:'#ff6b6b'}); } s.fireT=0.25; return; }
-  s.ammo--; const C=CLASSES[s.cls];
-  s.fireT = (C.rampTo && mode!=='hns') ? C.delay+(C.rampTo-C.delay)*clamp(s.rampT/C.rampTime,0,1) : s.fireDelay;
+  const inf = s.infT>0;
+  if(s.ammo<=0 && !inf){ if(s.isPlayer&&mouse.lPressed){ sfx('empty',0.4,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'empty!',c:'#ff6b6b'}); } s.fireT=0.25; return; }
+  if(!inf) s.ammo--;
+  s.fireT = s.fireDelay;
   const spread=(s.aiming?CFG.spreadAim:CFG.spreadHip)+(s.isPlayer?0:s.sk.err), a=s.face+rand(-spread,spread);
   const sx=s.x+Math.cos(s.face)*(CFG.playerR+8), sy=s.y+Math.sin(s.face)*(CFG.playerR+8);
-  if(pointInWall(sx,sy)) { dropDart(s.x,s.y,a,s); return; }
-  spawnDart(s,a,sx,sy,false);
+  if(pointInWall(sx,sy)) { if(!inf) dropDart(s.x,s.y,a,s); return; }
+  spawnDart(s,a,sx,sy,inf);
   for(let i=0;i<4;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#fff8',r:2});
   s.recoil=1;
   emit(s,'shot',s.x,s.y);
@@ -528,6 +529,7 @@ function useAbility(s,slot,target){
   if(kind==='smoke') throwGrenade(s,target,'smoke');
   else if(kind==='flash') throwGrenade(s,target,'flash');
   else if(kind==='quickdraw'){ s.qdShots=5; s.qdT=0; }
+  else if(kind==='infammo'){ s.infT=3; if(s.isPlayer) popups.push({x:s.x,y:s.y-30,t:.9,txt:'INFINITE AMMO!',c:'#ffd166'}); }
   else if(kind==='boost'){ s.boostT=CFG.boostTime; if(s.isPlayer) popups.push({x:s.x,y:s.y-30,t:.9,txt:'BOOST!',c:'#4cc9f0'}); }
   else if(kind==='shield'){ s.shieldT=CFG.shieldTime; s.shieldBreak=0; emit(s,'clack',s.x,s.y); }
   else if(kind==='scan'){ s.scanPulses=3; s.scanT=0; }
@@ -574,7 +576,7 @@ function hit(s,by,dmg=1){
   if(mode==='hns' && s.team===1 && s.lives>0){ // seeker loses a life but keeps going
     s.hp=s.maxHp; s.invuln=1.5; popups.push({x:s.x,y:s.y-44,t:1.2,txt:`${s.lives} lives left`,c:'#ffd32a'}); return;
   }
-  s.dead=true; s.respawnT = mode==='extract'?5:2.5;
+  s.dead=true; s.infT=0; s.qdShots=0; s.respawnT = mode==='extract'?5:2.5;
   for(let i=0;i<s.ammo;i++) dropDart(s.x+rand(-22,22),s.y+rand(-22,22),rand(0,7),s);
   s.ammo=0;
   for(let i=0;i<18;i++) particles.push({x:s.x,y:s.y,vx:rand(-220,220),vy:rand(-220,220),t:.6,c:s.color,r:4});
@@ -589,13 +591,16 @@ function respawn(s){
   let p;
   if(mode==='extract') p=pick(s.team===1?spawns.atk:spawns.def);
   else { for(let i=0;i<60;i++){ p=randomOpen(); if(ents.every(o=>o===s||o.dead||dist2(o.x,o.y,p.x,p.y)>600*600)) break; } }
-  Object.assign(s,{x:p.x,y:p.y,vx:0,vy:0,dead:false,hp:s.maxHp,ammo:s.mag,hitFlash:0,invuln:1,path:null,flashT:0,boostT:0,shieldT:0});
+  Object.assign(s,{x:p.x,y:p.y,vx:0,vy:0,dead:false,hp:s.maxHp,ammo:s.mag,hitFlash:0,invuln:1,path:null,flashT:0,boostT:0,shieldT:0,qCd:0,eCd:0,infT:0,qdShots:0,scanPulses:0,rampT:0});
 }
 
 // ======================= UPDATE: MOVEMENT =======================
 function moveEnt(s,mx,my,dt){
   if(s.frozen){ s.vx=s.vy=0; return; }
-  s.fireT-=dt; s.dashCd=Math.max(0,s.dashCd-dt); s.qCd=Math.max(0,s.qCd-dt); s.eCd=Math.max(0,s.eCd-dt);
+  { const C=CLASSES[s.cls]; let k=1;
+    if(C.rampTo && mode!=='hns'){ const cur=C.delay+(C.rampTo-C.delay)*clamp(s.rampT/C.rampTime,0,1); k=s.fireDelay/cur; }
+    s.fireT-=dt*k; }
+  s.infT=Math.max(0,s.infT-dt); s.dashCd=Math.max(0,s.dashCd-dt); s.qCd=Math.max(0,s.qCd-dt); s.eCd=Math.max(0,s.eCd-dt);
   s.boostT=Math.max(0,s.boostT-dt); s.flashT=Math.max(0,s.flashT-dt);
   if(s.shieldT>0){ s.shieldT-=dt; if(s.shieldBreak>0){ s.shieldBreak-=dt; if(s.shieldBreak<=0){ s.shieldT=0; s.shieldBreak=0; for(let k=0;k<12;k++) particles.push({x:s.x,y:s.y,vx:rand(-160,160),vy:rand(-160,160),t:.4,c:'#a8ecff',r:3}); } } }
   if(s.trigT>0){ s.trigT-=dt; s.rampT+=dt; } else s.rampT=0;
@@ -700,15 +705,16 @@ function botCombatAbilities(b,foe,d,dt){
     if(b.hp===1 && b.qCd<=0 && Math.random()<r*1.5) useAbility(b,'q',{x:b.x,y:b.y});
     if(b.eCd<=0 && Math.random()<r*0.4) useAbility(b,'e');
   } else if(b.cls==='heavy'){
-    if(b.qCd<=0 && d<380 && Math.abs(angDiff(b.face,Math.atan2(foe.y-b.y,foe.x-b.x)))<0.25 && Math.random()<r*2) useAbility(b,'q');
+    if(b.qCd<=0 && d<520 && (b.ammo<=4 || b.hp<b.maxHp) && Math.random()<r*2) useAbility(b,'q');
     if(b.eCd<=0 && (b.hitFlash>0 || b.hp<b.maxHp) && Math.random()<r*3) useAbility(b,'e');
   } else if(b.cls==='sniper'){
+    if(b.qCd<=0 && d<380 && Math.abs(angDiff(b.face,Math.atan2(foe.y-b.y,foe.x-b.x)))<0.25 && Math.random()<r*2) useAbility(b,'q');
     if(b.hp===1 && b.eCd<=0 && Math.random()<r) useAbility(b,'e',{x:b.x,y:b.y});
   }
 }
 function botIdleAbilities(b,moving,dt){
   if(mode==='hns') return; const r=dt*b.sk.abil;
-  if(b.cls==='sniper'){ if(b.qCd<=0 && Math.random()<r*0.15) useAbility(b,'q');
+  if(b.cls==='sniper'){
     if(b.eCd<=0 && !scanners.some(s=>s.owner===b) && Math.random()<r*0.12) useAbility(b,'e',{x:b.x+Math.cos(b.face)*260,y:b.y+Math.sin(b.face)*260}); }
   if(b.cls==='assault' && moving && b.eCd<=0 && Math.random()<r*0.03) useAbility(b,'e');
 }
@@ -1049,7 +1055,7 @@ function drawHUD(inSmoke,blind){
     ctx.font='bold 11px system-ui'; ctx.fillStyle='#ffb21e'; ctx.fillText(key,x,H-16); };
   const PC=CLASSES[p.cls];
   cd(W-230,'DASH','SHIFT',p.dashCd,CFG.dashCd); cd(W-150,ABIL[PC.q],'Q',p.qCd,PC.qCd); cd(W-70,ABIL[PC.e],'E',p.eCd,PC.eCd);
-  const act=[]; if(p.boostT>0) act.push(`BOOST ${p.boostT.toFixed(1)}s`); if(p.shieldT>0) act.push(`SHIELD ${p.shieldT.toFixed(1)}s`); if(p.flashT>0) act.push('FLASHED!'); if(p.scanPulses>0) act.push('SCANNING'); if(p.qdShots>0) act.push('QUICK DRAW!');
+  const act=[]; if(p.boostT>0) act.push(`BOOST ${p.boostT.toFixed(1)}s`); if(p.shieldT>0) act.push(`SHIELD ${p.shieldT.toFixed(1)}s`); if(p.flashT>0) act.push('FLASHED!'); if(p.scanPulses>0) act.push('SCANNING'); if(p.qdShots>0) act.push('QUICK DRAW!'); if(p.infT>0) act.push(`INFINITE AMMO ${p.infT.toFixed(1)}s`);
   if(act.length){ ctx.fillStyle='#a8ecff'; ctx.textAlign='center'; ctx.font='bold 14px system-ui'; ctx.fillText(act.join('   '),W/2,H-70); }
   // ---- mode status
   ctx.textAlign='center'; ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,W/2-200,10,400,40,12); ctx.fill(); ctx.font='bold 17px system-ui';
