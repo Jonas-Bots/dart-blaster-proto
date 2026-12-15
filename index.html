@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9</p>
+  <p class="sub">Top-down toy blaster prototype v9.1</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -84,8 +84,8 @@ const CLASSES={
     desc:'2 dmg, 5 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, two down at once, they stay after you die).'},
   heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
     desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
-  support:{name:'Support',dmg:1,mag:9,delay:0.5,pellets:3,pelletSpread:10,q:'care',e:'barrier',qCd:10,eCd:15,
-    desc:'Shotgun: 3 pellets in a 10° spread, 1 dmg each, 9 darts, a shot every 0.5s (still fires with 1-2 left). Q: throw a care package (refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s). E: barrier bubble (walk through it, darts cannot pass, 3 HP, lights up the area around it).'},
+  support:{name:'Support',dmg:1,mag:12,delay:0.5,pellets:3,pelletSpread:10,q:'care',e:'barrier',qCd:10,eCd:15,
+    desc:'Shotgun: 3 pellets in a 10° spread, 1 dmg each, 12 darts, a shot every 0.5s (still fires with 1-2 left). Q: throw a care package (refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s). E: barrier bubble (walk through it, darts cannot pass, 3 HP, lights up the area around it).'},
 };
 const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',shield:'SHIELD',care:'CARE PKG',barrier:'BARRIER'};
 const TIERS={ rookie:{name:'Rookie',stars:1,react:.6,err:.09,turn:5,dodge:.15,sight:.8,abil:.5},
@@ -501,10 +501,21 @@ function spawnDart(s,a,sx,sy,free){
   const spd=CFG.dartSpeed*(s.dartMul||1);
   darts.push({x:sx,y:sy,z:12,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,spd,range:CFG.dartRange*(s.dartMul>1?1.5:1),vz:0,a,spin:0,state:'fly',owner:s,travel:0,vanish:s.vanish,free,dmg:s.dmg||1});
 }
+// darts leave from the barrel tip (matches the blaster sprite length per class)
+function muzzleLen(s){ return s.cls==='sniper'?60:s.cls==='heavy'?48:44; }
+function muzzlePos(s){ const L=muzzleLen(s); return [s.x+Math.cos(s.face)*L, s.y+Math.sin(s.face)*L]; }
+// false if the barrel is poking through a wall, or into a barrier from outside it
+function muzzleOK(s,sx,sy){
+  const L=muzzleLen(s); if(castWalls(s.x,s.y,Math.cos(s.face),Math.sin(s.face),L)<L || pointInWall(sx,sy)) return false;
+  for(let k=barriers.length-1;k>=0;k--){ const b=barriers[k];
+    if(dist2(b.x,b.y,s.x,s.y)>=b.r*b.r && dist2(b.x,b.y,sx,sy)<b.r*b.r){ b.hitT=.2; emit(s,'clack',sx,sy);
+      if(isFoe(s,b)){ b.hp-=s.dmg||1; if(b.hp<=0) barriers.splice(k,1); } return false; } }
+  return true;
+}
 function quickDrawShot(s){
   const a=s.face+rand(-1,1)*(22.5*Math.PI/180);
-  const sx=s.x+Math.cos(s.face)*(CFG.playerR+8), sy=s.y+Math.sin(s.face)*(CFG.playerR+8);
-  if(!pointInWall(sx,sy)) spawnDart(s,a,sx,sy,true);
+  const [sx,sy]=muzzlePos(s);
+  if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true);
   for(let i=0;i<3;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#ffd166',r:2});
   s.recoil=1; emit(s,'shot',s.x,s.y);
 }
@@ -518,8 +529,8 @@ function shoot(s){
   if(!inf) s.ammo-=n;
   s.fireT = s.fireDelay;
   const spread=(s.aiming?CFG.spreadAim:CFG.spreadHip)*((mode!=='hns'&&C.acc)||1)+(s.isPlayer?0:s.sk.err), a=s.face+rand(-spread,spread);
-  const sx=s.x+Math.cos(s.face)*(CFG.playerR+8), sy=s.y+Math.sin(s.face)*(CFG.playerR+8);
-  if(pointInWall(sx,sy)) { if(!inf) for(let k=0;k<n;k++) dropDart(s.x,s.y,a,s); return; }
+  const [sx,sy]=muzzlePos(s);
+  if(!muzzleOK(s,sx,sy)) { if(!inf) for(let k=0;k<n;k++) dropDart(s.x,s.y,a,s); return; }
   if(n===1) spawnDart(s,a,sx,sy,inf);
   else { const step=(C.pelletSpread*Math.PI/180)/(C.pellets-1); for(let k=0;k<n;k++) spawnDart(s,a+(k-(n-1)/2)*step,sx,sy,inf); }
   for(let i=0;i<4;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#fff8',r:2});
@@ -545,7 +556,7 @@ function useAbility(s,slot,target){
   else if(kind==='scanner') throwGrenade(s,target||{x:s.x,y:s.y},'scanner');
   else if(kind==='care') throwGrenade(s,target||{x:s.x,y:s.y},'care');
   else if(kind==='barrier'){ for(let j=barriers.length-1;j>=0;j--) if(barriers[j].owner===s) barriers.splice(j,1);
-    barriers.push({x:s.x,y:s.y,r:CFG.playerR*2,hp:CFG.barrierHp,team:s.team,owner:s,t:0,hitT:0}); emit(s,'clack',s.x,s.y); }
+    barriers.push({x:s.x,y:s.y,r:CFG.playerR*3,hp:CFG.barrierHp,team:s.team,owner:s,t:0,hitT:0}); emit(s,'clack',s.x,s.y); }
   s[cdKey]=C[cdKey];
   return true;
 }
