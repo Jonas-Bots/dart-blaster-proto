@@ -28,13 +28,27 @@
   button.cls.on,button.mapb.on{background:#ff7a1a;box-shadow:0 4px 0 #b34f0b}
   button.mapb{background:#ffffff1c;box-shadow:0 4px 0 #0005;margin:0 4px;font-size:15px}
   #clsDesc{font-size:13.5px;opacity:.85;margin:10px auto 0;max-width:640px;min-height:36px}
+  button.edb{background:#3867d6;box-shadow:0 4px 0 #20408f}
+  #editor .etop{position:fixed;top:0;left:0;right:0;z-index:6;background:#0b0d0ae8;padding:7px 10px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;color:#fff;border-bottom:2px solid #ffffff22}
+  #editor button{font-size:13px;padding:6px 10px;border-radius:8px;box-shadow:0 3px 0 #b4410e}
+  #editor button.alt{box-shadow:0 3px 0 #20408f} #editor button.tst{background:#2e8b57;box-shadow:0 3px 0 #1b5636}
+  #editor .etitle{color:#ffb21e;margin-right:6px;letter-spacing:1px} #editor .esep{margin-left:10px;font-size:13px;opacity:.75}
+  #editor .eright{margin-left:auto}
+  #editor input,#editor select{font-size:14px;padding:6px 8px;border-radius:8px;border:1px solid #ffffff44;background:#1c1f19;color:#fff}
+  #epal{position:fixed;left:8px;top:64px;z-index:6;display:flex;flex-direction:column;gap:3px;background:#0b0d0ad0;padding:8px;border-radius:12px;max-height:calc(100vh - 120px);overflow:auto}
+  #epal .etool{background:#ffffff1c;box-shadow:0 3px 0 #0005;text-align:left;font-weight:600}
+  #epal .etool.on{background:#ff7a1a;box-shadow:0 3px 0 #b34f0b}
+  #epal kbd{font:11px monospace;background:#0006;padding:1px 4px;border-radius:4px}
+  #editor .ehelp{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#0b0d0ad8;color:#fffc;font-size:12.5px;padding:6px 12px}
+  #editor .ehelp b{color:#ffb21e}
+  #emsg{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:7;background:#000d;color:#ffd166;padding:8px 14px;border-radius:10px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;max-width:70vw;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9.1</p>
+  <p class="sub">Top-down toy blaster prototype v9.2</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -47,12 +61,26 @@
     <button class="cls on" data-cls="assault">Assault</button><button class="cls" data-cls="sniper">Sniper</button><button class="cls" data-cls="heavy">Heavy</button><button class="cls" data-cls="support">Support</button>
     <p id="clsDesc"></p></div>
   <div class="classes"><span class="clab">Map</span>
-    <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="playroom">Playroom (classic)</button></div>
+    <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
   <div class="keys">
     <b>WASD</b><span>Move</span><b>LMB</b><span>Shoot</span>
     <b>RMB (hold)</b><span>Aim: accurate, slow, quiet, see further</span><b>Shift</b><span>Dash (3s)</span>
     <b>Q / E</b><span>Class abilities</span><b>Esc / R</b><span>Menu / restart</span>
   </div>
+</div>
+<div id="editor" style="display:none">
+  <div class="etop">
+    <b class="etitle">MAP EDITOR</b>
+    <input id="eName" placeholder="Map name" maxlength="40">
+    <select id="eTheme"><option value="woods">Woods art</option><option value="mansion">Mansion art</option></select>
+    <button id="eSave">Save</button><button class="alt" id="eUndo">Undo</button><button class="alt" id="eCheck">Check</button>
+    <span class="esep">Test:</span><button class="tst" data-etest="arena">Arena</button><button class="tst" data-etest="extract:atk">Attack</button><button class="tst" data-etest="extract:def">Defend</button><button class="tst" data-etest="hns:seek">Seek</button><button class="tst" data-etest="hns:hide">Hide</button>
+    <span class="eright"><button class="alt" id="eNew">New</button><button class="alt" id="eExport">Export</button><button class="alt" id="eImport">Import</button><button class="alt" id="eClearDeco">Clear decor</button><button class="alt" id="eDelete">Delete</button><button id="eBack">Exit</button></span>
+    <input type="file" id="eFile" accept=".json,application/json" style="display:none">
+  </div>
+  <div id="epal"></div>
+  <div class="ehelp"><b>LMB</b> paint &middot; <b>RMB</b> erase &middot; <b>Shift+drag</b> rectangle &middot; <b>1-9</b> pick tool &middot; <b>WASD</b>/<b>MMB</b>/<b>Space+drag</b> pan &middot; <b>Wheel</b> zoom &middot; <b>Ctrl+Z</b> undo &middot; <b>Ctrl+S</b> save &middot; <b>Esc</b> exit. Click a spawn again to remove it. Esc in a test game comes back here.</div>
+  <div id="emsg"></div>
 </div>
 <div id="over" class="overlay" style="display:none">
   <h1 id="overTitle">VICTORY</h1>
@@ -418,7 +446,7 @@ function startGame(m,r){
   } else if(mode==='extract'){
     game.limit=180;
     const myTeam = role==='atk'?1:2;
-    const mk=(team,idx,isP)=>{ const sp=(team===1?spawns.atk:spawns.def)[idx];
+    const mk=(team,idx,isP)=>{ const arr=team===1?spawns.atk:spawns.def, sp=arr.length?arr[idx%arr.length]:sideOpen(team);
       return makeEnt(sp.x,sp.y,team,{isPlayer:isP,name:isP?'You':NAMES[(team*4+idx)%NAMES.length],color:isP?TEAMCOL.me:(team===myTeam?TEAMCOL.ally:TEAMCOL.foe),
         face:team===1?0:Math.PI,task:team===1?'attack':(idx<2?'guard':'hunt')}); };
     for(let i=0;i<3;i++) ents.push(mk(1,i,myTeam===1&&i===0));
@@ -459,6 +487,8 @@ function endGame(win,sub){
 // ======================= INPUT =======================
 addEventListener('keydown',e=>{
   const k=e.key.toLowerCase(); keys[k]=true;
+  if(state==='edit'){ edKey(e); return; }
+  if(ED.testing&&k==='escape'){ openEditor(true); return; }
   if(state!=='play'){ if(k==='escape'){ showMenu(); } return; }
   if(k==='q') useAbility(player,'q',screenToWorld(mouse.x,mouse.y));
   if(k==='e') useAbility(player,'e',screenToWorld(mouse.x,mouse.y));
@@ -476,10 +506,10 @@ addEventListener('blur',()=>{ for(const k in keys)keys[k]=false; mouse.l=mouse.r
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{ initAudio(); startGame(b.dataset.mode,b.dataset.role); });
 function setCls(k){ playerClass=k; document.querySelectorAll('.cls').forEach(b=>b.classList.toggle('on',b.dataset.cls===k)); document.getElementById('clsDesc').textContent=CLASSES[k].desc; }
 document.querySelectorAll('.cls').forEach(b=>b.onclick=()=>setCls(b.dataset.cls)); setCls('assault');
-function setMap(k){ selMap=k; document.querySelectorAll('.mapb').forEach(b=>b.classList.toggle('on',b.dataset.map===k)); }
+function setMap(k){ selMap=k; document.querySelectorAll('.mapb[data-map]').forEach(b=>b.classList.toggle('on',b.dataset.map===k)); }
 document.querySelectorAll('.mapb').forEach(b=>b.onclick=()=>setMap(b.dataset.map));
 document.getElementById('again').onclick=()=>startGame(mode,role);
-document.getElementById('toMenu').onclick=showMenu;
+document.getElementById('toMenu').onclick=()=>{ if(ED.testing) openEditor(true); else showMenu(); };
 function showMenu(){ state='menu'; document.getElementById('over').style.display='none'; document.getElementById('menu').style.display='flex'; }
 function dirFromKeys(){ let x=0,y=0; if(keys.w)y--; if(keys.s)y++; if(keys.a)x--; if(keys.d)x++; return {x,y}; }
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.zoom+cam.x, y:(sy-H/2)/cam.zoom+cam.y}; }
@@ -497,8 +527,8 @@ function emit(src,type,x,y){
 }
 
 // ======================= ACTIONS =======================
-function spawnDart(s,a,sx,sy,free){
-  const spd=CFG.dartSpeed*(s.dartMul||1);
+function spawnDart(s,a,sx,sy,free,normal){
+  const spd=CFG.dartSpeed*(normal?1:(s.dartMul||1));
   darts.push({x:sx,y:sy,z:12,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,spd,range:CFG.dartRange*(s.dartMul>1?1.5:1),vz:0,a,spin:0,state:'fly',owner:s,travel:0,vanish:s.vanish,free,dmg:s.dmg||1});
 }
 // darts leave from the barrel tip (matches the blaster sprite length per class)
@@ -515,7 +545,7 @@ function muzzleOK(s,sx,sy){
 function quickDrawShot(s){
   const a=s.face+rand(-1,1)*(22.5*Math.PI/180);
   const [sx,sy]=muzzlePos(s);
-  if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true);
+  if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true,true);
   for(let i=0;i<3;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#ffd166',r:2});
   s.recoil=1; emit(s,'shot',s.x,s.y);
 }
@@ -613,7 +643,7 @@ function hit(s,by,dmg=1){
 }
 function respawn(s){
   let p;
-  if(mode==='extract') p=pick(s.team===1?spawns.atk:spawns.def);
+  if(mode==='extract'&&(s.team===1?spawns.atk:spawns.def).length) p=pick(s.team===1?spawns.atk:spawns.def);
   else if(mode==='arena'){ for(let i=0;i<60;i++){ p=sideOpen(s.team); if(ents.every(o=>o===s||o.dead||!isFoe(o,s)||dist2(o.x,o.y,p.x,p.y)>600*600)) break; } }
   else { for(let i=0;i<60;i++){ p=randomOpen(); if(ents.every(o=>o===s||o.dead||dist2(o.x,o.y,p.x,p.y)>600*600)) break; } }
   Object.assign(s,{x:p.x,y:p.y,vx:0,vy:0,dead:false,hp:s.maxHp,ammo:s.mag,hitFlash:0,invuln:1,path:null,flashT:0,boostT:0,shieldT:0,qCd:0,eCd:0,infT:0,qdShots:0,scanPulses:0,rampT:0});
@@ -1156,10 +1186,160 @@ function drawHUD(inSmoke,blind){
     if(!p.out){ ctx.font='18px system-ui'; ctx.fillText(`Back in ${Math.max(0,p.respawnT).toFixed(1)}s`,W/2,H/2+22); } }
 }
 
+// ======================= MAP EDITOR =======================
+const ED={L:null,g:new Uint8Array(GW*GH),tool:'1',undo:[],cam:{x:WORLD_W/2,y:WORLD_H/2,z:.45},drag:null,pan:null,dirty:true,hover:null,testing:false,key:null};
+const EDZONE={A:{r:80,size:180},B:{r:90,size:200}};
+const CUSTOM_LS='dartblaster.maps';
+function edToWorld(sx,sy){ return {x:(sx-W/2)/ED.cam.z+ED.cam.x, y:(sy-H/2)/ED.cam.z+ED.cam.y}; }
+function edBlank(theme){
+  const rows=[]; for(let j=0;j<GH;j++){ let r=''; for(let i=0;i<GW;i++) r+=(i===0||j===0||i===GW-1||j===GH-1)?'9':'0'; rows.push(r); }
+  const L={name:'',theme,floor:theme+'/floor.svg',legend:JSON.parse(JSON.stringify(MAPS[theme].legend)),grid:rows,bases:[],decals:[],overlays:[],
+    zones:{},spawns:{atk:[[3,16],[3,25],[9,16],[9,25],[2,20]],def:[[55,9],[60,10],[55,31],[60,32],[61,20]]}};
+  edSetZone(L,'A',6.5*T,20.5*T); edSetZone(L,'B',57.5*T,20.5*T); return L;
+}
+function edSetZone(L,k,x,y){ const z=EDZONE[k]; L.zones[k]={x,y,r:z.r,file:L.theme+'/zone_'+k+'.svg',drawX:x-z.size/2,drawY:y-z.size/2,size:z.size}; }
+function edCopy(key){
+  if(!MAPS[key]) return edBlank('woods');
+  const L=JSON.parse(JSON.stringify(MAPS[key])); L.theme=L.theme||(L.floor||'woods/').split('/')[0]; L.name=L.name||'';
+  if(!/^c_/.test(key)) L.overlays=[]; // stock overlays are dressing for the original walls
+  return L;
+}
+function edLoad(L,key){ ED.L=L; ED.key=key||null; for(let j=0;j<GH;j++) for(let i=0;i<GW;i++) ED.g[j*GW+i]=+L.grid[j][i]||0; ED.undo=[]; ED.changed=false; ED.dirty=true; edPalette(); edSync(); }
+function edCommitGrid(){ const L=ED.L; L.grid=[]; for(let j=0;j<GH;j++){ let r=''; for(let i=0;i<GW;i++) r+=ED.g[j*GW+i]; L.grid.push(r); } }
+function edRebuild(){ edCommitGrid(); MAPS.__edit=ED.L; loadMap('__edit'); drawFloor('extract'); ED.dirty=false; }
+function edSnap(){ ED.undo.push(JSON.stringify({g:Array.from(ED.g),s:ED.L.spawns,z:ED.L.zones})); if(ED.undo.length>60) ED.undo.shift(); ED.changed=true; }
+function edUndo(){ const u=ED.undo.pop(); if(!u) return; const o=JSON.parse(u); ED.g.set(o.g); ED.L.spawns=o.s; ED.L.zones=o.z; ED.dirty=true; }
+const edBorder=(i,j)=> i===0||j===0||i===GW-1||j===GH-1;
+function edPaint(i,j,v){ if(i<0||j<0||i>=GW||j>=GH||edBorder(i,j)) return; ED.g[j*GW+i]=v; if(v){ for(const k of ['atk','def']) ED.L.spawns[k]=ED.L.spawns[k].filter(s=>s[0]!==i||s[1]!==j); } ED.dirty=true; }
+function edClick(i,j,erase){
+  const t=ED.tool, L=ED.L;
+  if(t==='atk'||t==='def'){ if(ED.g[j*GW+i]) return edMsg('Spawns go on open floor.'); const S=L.spawns[t], k=S.findIndex(s=>s[0]===i&&s[1]===j);
+    if(k>=0) S.splice(k,1); else if(!erase){ if(S.length>=8) return edMsg('Max 8 spawns per team.'); S.push([i,j]); } ED.dirty=true; return; }
+  if(t==='A'||t==='B'){ edSetZone(L,t,(i+.5)*T,(j+.5)*T); ED.dirty=true; return; }
+  edPaint(i,j,erase?0:+t);
+}
+function edPalette(){
+  const P=document.getElementById('epal'); P.innerHTML=''; const lg=ED.L.legend;
+  const items=[['0','Floor']]; for(const k of Object.keys(lg)) if(k!=='0'&&k!=='9') items.push([k,lg[k].name]); items.push(['9',lg[9].name]);
+  items.push(['atk','Attacker spawn (red)'],['def','Defender spawn (green)'],['A','Zone A (artifact)'],['B','Zone B (extract)']);
+  items.forEach(([k,n],idx)=>{ const b=document.createElement('button'); b.className='etool'+(ED.tool===k?' on':''); b.dataset.t=k;
+    b.innerHTML=(idx<9?'<kbd>'+(idx+1)+'</kbd> ':'')+n; b.onclick=()=>{ ED.tool=k; edPalette(); }; P.appendChild(b); });
+  ED.tools=items.map(x=>x[0]);
+}
+function edSync(){ document.getElementById('eName').value=ED.L.name||''; document.getElementById('eTheme').value=ED.L.theme; }
+let edMsgT=0; function edMsg(s){ const m=document.getElementById('emsg'); m.textContent=s; m.style.opacity=1; clearTimeout(edMsgT); edMsgT=setTimeout(()=>m.style.opacity=0,3500); }
+function edCheck(){ // returns problems with the map
+  const L=ED.L, out=[]; if(ED.dirty) edRebuild();
+  if(L.spawns.atk.length<1||L.spawns.def.length<1) out.push('Each team needs at least one spawn.');
+  for(const k of ['A','B']) if(pointInWall(L.zones[k].x,L.zones[k].y)) out.push('Zone '+k+' is inside a wall.');
+  const s=L.spawns.atk[0]; if(s){ const seen=new Uint8Array(GW*GH), q=[s]; seen[s[1]*GW+s[0]]=1;
+    while(q.length){ const [i,j]=q.pop(); for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1]]){ const a=i+di,b=j+dj; if(!isWallT(a,b)&&!seen[b*GW+a]){ seen[b*GW+a]=1; q.push([a,b]); } } }
+    const reach=(x,y)=>seen[Math.floor(y/T)*GW+Math.floor(x/T)];
+    if(!reach(L.zones.B.x,L.zones.B.y)||!reach(L.zones.A.x,L.zones.A.y)) out.push('Attackers can\'t walk to both zones.');
+    if(L.spawns.def.some(d=>!seen[d[1]*GW+d[0]])) out.push('Some defender spawns are walled off from the attackers.'); }
+  if(openCells.length<200) out.push('Very little open floor.');
+  return out;
+}
+function edCustoms(){ try{ return JSON.parse(localStorage.getItem(CUSTOM_LS)||'{}'); }catch(e){ return {}; } }
+function edRegisterCustoms(){
+  const C=edCustoms(), box=document.getElementById('customMaps'); box.innerHTML='';
+  for(const k of Object.keys(MAPS)) if(/^c_/.test(k)&&!C[k]) { delete MAPS[k]; delete MAPNAMES[k]; }
+  for(const k in C){ MAPS[k]=C[k]; MAPNAMES[k]=C[k].name; const b=document.createElement('button'); b.className='mapb'+(selMap===k?' on':''); b.dataset.map=k; b.textContent=C[k].name; b.onclick=()=>setMap(k); box.appendChild(b); }
+  if(!MAPS[selMap]&&selMap!=='playroom') setMap('woods');
+}
+function edSave(){
+  const name=(document.getElementById('eName').value||'').trim(); if(!name){ edMsg('Give the map a name first.'); document.getElementById('eName').focus(); return null; }
+  const probs=edCheck(); if(probs.some(p=>/spawn\.$|least one/.test(p))){ edMsg(probs.join(' ')); return null; }
+  ED.L.name=name; const key='c_'+name.toLowerCase().replace(/[^a-z0-9]+/g,'_').slice(0,40);
+  const C=edCustoms(); if(ED.key&&ED.key!==key&&C[ED.key]&&confirm('Rename "'+C[ED.key].name+'" to "'+name+'"? (Cancel saves a copy)')) delete C[ED.key];
+  C[key]=JSON.parse(JSON.stringify(ED.L)); try{ localStorage.setItem(CUSTOM_LS,JSON.stringify(C)); }catch(e){ edMsg('Could not save: browser storage is full or blocked.'); return null; }
+  ED.key=key; ED.changed=false; edRegisterCustoms(); edMsg('Saved "'+name+'"'+(probs.length?'. Heads up: '+probs.join(' '):'.')); return key;
+}
+function edTest(m,r){
+  const probs=edCheck(); if(probs.some(p=>/least one/.test(p))) return edMsg(probs[0]);
+  MAPS.__test=JSON.parse(JSON.stringify(ED.L)); MAPNAMES.__test=ED.L.name||'Untitled'; const prevSel=selMap; selMap='__test'; curMap=null;
+  ED.testing=true; ED.prevSel=prevSel; document.getElementById('editor').style.display='none'; initAudio(); startGame(m,r);
+}
+function openEditor(fromTest){
+  if(fromTest){ ED.testing=false; selMap=ED.prevSel; }
+  else { const base=document.getElementById('eBase'); edLoad(selMap==='playroom'?edBlank('woods'):edCopy(selMap), /^c_/.test(selMap)?selMap:null);
+    if(!/^c_/.test(selMap)){ ED.L.name=''; edSync(); } ED.cam={x:WORLD_W/2,y:WORLD_H/2,z:Math.min(W/WORLD_W,(H-120)/WORLD_H)*.98}; }
+  state='edit'; ED.dirty=true; document.getElementById('menu').style.display='none'; document.getElementById('over').style.display='none'; document.getElementById('editor').style.display='block';
+  curMap=null;
+}
+function closeEditor(){ if(ED.changed&&!confirm('Leave the editor? Unsaved changes are lost.')) return; ED.changed=false; document.getElementById('editor').style.display='none'; ED.testing=false; if(!MAPS[selMap]&&selMap!=='playroom') selMap='woods'; loadMap(selMap); drawFloor('arena'); startGame('arena'); showMenu(); }
+function edExport(){ edCommitGrid(); const L=ED.L, name=(document.getElementById('eName').value||'map').trim(); L.name=name;
+  const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([JSON.stringify(L,null,1)],{type:'application/json'})); a.download=name.replace(/[^\w-]+/g,'_')+'.json'; a.click(); }
+function edImport(file){ const fr=new FileReader(); fr.onload=()=>{ try{ const L=JSON.parse(fr.result);
+    if(!Array.isArray(L.grid)||L.grid.length!==GH||L.grid.some(r=>r.length!==GW)) throw 'grid must be '+GW+'x'+GH;
+    L.theme=L.theme||(L.floor||'woods/').split('/')[0]; if(!MAPS[L.theme]) L.theme='woods'; L.legend=L.legend||JSON.parse(JSON.stringify(MAPS[L.theme].legend)); L.floor=L.floor||L.theme+'/floor.svg';
+    L.bases=L.bases||[]; L.decals=L.decals||[]; L.overlays=L.overlays||[]; L.spawns=L.spawns||{atk:[],def:[]}; if(!L.zones||!L.zones.A||!L.zones.B){ L.zones={}; edSetZone(L,'A',6.5*T,20.5*T); edSetZone(L,'B',57.5*T,20.5*T); }
+    edLoad(L,null); edMsg('Imported "'+(L.name||'map')+'".'); }catch(e){ edMsg('Not a Dart Blaster map file ('+e+').'); } }; fr.readAsText(file); }
+function edSetTheme(t){ const L=ED.L; if(L.theme===t) return; edSnap(); L.theme=t; L.floor=t+'/floor.svg'; L.legend=JSON.parse(JSON.stringify(MAPS[t].legend));
+  const swap=s=>s.replace(/^(woods|mansion)\//,t+'/'); for(const b of L.bases) b.file=swap(b.file); L.decals=[]; L.overlays=[];
+  for(const k of ['A','B']) L.zones[k].file=t+'/zone_'+k+'.svg';
+  for(let n=0;n<ED.g.length;n++) if(ED.g[n]&&!L.legend[ED.g[n]]) ED.g[n]=2;
+  if(!L.legend[ED.tool]&&!/^(atk|def|A|B|0)$/.test(ED.tool)) ED.tool='1'; edPalette(); ED.dirty=true; }
+function edCell(e){ const w=edToWorld(e.clientX,e.clientY); return [Math.floor(w.x/T),Math.floor(w.y/T)]; }
+cv.addEventListener('mousedown',e=>{ if(state!=='edit') return;
+  if(e.button===1||(e.button===0&&keys[' '])){ ED.pan={x:e.clientX,y:e.clientY,cx:ED.cam.x,cy:ED.cam.y}; e.preventDefault(); return; }
+  const [i,j]=edCell(e), erase=e.button===2; edSnap();
+  if(e.shiftKey&&!/^(atk|def|A|B)$/.test(ED.tool)){ ED.drag={rect:true,i0:i,j0:j,i,j,erase}; return; }
+  ED.drag={rect:false,erase,last:[i,j]}; edClick(i,j,erase); if(/^(atk|def|A|B)$/.test(ED.tool)) ED.drag=null; });
+addEventListener('mousemove',e=>{ if(state!=='edit') return; ED.hover=edCell(e);
+  if(ED.pan){ ED.cam.x=ED.pan.cx-(e.clientX-ED.pan.x)/ED.cam.z; ED.cam.y=ED.pan.cy-(e.clientY-ED.pan.y)/ED.cam.z; return; }
+  const d=ED.drag; if(!d) return; const [i,j]=ED.hover; if(d.rect){ d.i=i; d.j=j; return; }
+  // line from last cell so fast strokes don't leave gaps
+  const [a,b]=d.last, n=Math.max(Math.abs(i-a),Math.abs(j-b)); for(let k=1;k<=n;k++) edClick(Math.round(a+(i-a)*k/n),Math.round(b+(j-b)*k/n),d.erase); d.last=[i,j]; });
+addEventListener('mouseup',e=>{ if(state!=='edit') return; ED.pan=null; const d=ED.drag; ED.drag=null;
+  if(d&&d.rect){ const v=d.erase?0:+ED.tool; for(let j=Math.min(d.j0,d.j);j<=Math.max(d.j0,d.j);j++) for(let i=Math.min(d.i0,d.i);i<=Math.max(d.i0,d.i);i++) edPaint(i,j,v); } });
+cv.addEventListener('wheel',e=>{ if(state!=='edit') return; e.preventDefault(); const w0=edToWorld(e.clientX,e.clientY);
+  ED.cam.z=Math.max(.2,Math.min(2.5,ED.cam.z*Math.exp(-e.deltaY*.0015))); const w1=edToWorld(e.clientX,e.clientY); ED.cam.x+=w0.x-w1.x; ED.cam.y+=w0.y-w1.y; },{passive:false});
+function edKey(e){ const k=e.key.toLowerCase(); if(e.target&&/INPUT|SELECT/.test(e.target.tagName)){ if(k==='escape'||k==='enter') e.target.blur(); return; }
+  if((e.ctrlKey||e.metaKey)&&k==='z'){ e.preventDefault(); edUndo(); return; }
+  if((e.ctrlKey||e.metaKey)&&k==='s'){ e.preventDefault(); edSave(); return; }
+  if(k==='escape'){ closeEditor(); return; }
+  if(/^[1-9]$/.test(k)&&ED.tools[+k-1]){ ED.tool=ED.tools[+k-1]; edPalette(); }
+  if(k===' ') e.preventDefault(); }
+function edUpdate(dt){ const s=/INPUT|SELECT/.test((document.activeElement||{}).tagName)?0:700*dt/ED.cam.z; if(keys.w||keys.arrowup)ED.cam.y-=s; if(keys.s||keys.arrowdown)ED.cam.y+=s; if(keys.a||keys.arrowleft)ED.cam.x-=s; if(keys.d||keys.arrowright)ED.cam.x+=s;
+  ED.cam.x=Math.max(0,Math.min(WORLD_W,ED.cam.x)); ED.cam.y=Math.max(0,Math.min(WORLD_H,ED.cam.y)); if(ED.dirty) edRebuild(); }
+function edRender(){
+  const z=ED.cam.z, L=ED.L; ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#05050c'; ctx.fillRect(0,0,W,H);
+  ctx.setTransform(DPR*z,0,0,DPR*z,DPR*(W/2-ED.cam.x*z),DPR*(H/2-ED.cam.y*z)); ctx.drawImage(floorC,0,0);
+  ctx.strokeStyle='rgba(255,255,255,.09)'; ctx.lineWidth=1/z; ctx.beginPath();
+  for(let i=0;i<=GW;i++){ ctx.moveTo(i*T,0); ctx.lineTo(i*T,WORLD_H); } for(let j=0;j<=GH;j++){ ctx.moveTo(0,j*T); ctx.lineTo(WORLD_W,j*T); } ctx.stroke();
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const [k,c] of [['A','#ffd166'],['B','#7bed9f']]){ const q=L.zones[k]; ctx.strokeStyle=c; ctx.lineWidth=4; ctx.setLineDash([14,10]); ctx.beginPath(); ctx.arc(q.x,q.y,q.r,0,7); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=c; ctx.font='bold 46px system-ui'; ctx.fillText(k,q.x,q.y); }
+  for(const [k,c] of [['atk','#ee5a24'],['def','#1dd1a1']]) L.spawns[k].forEach((s,n)=>{ const x=(s[0]+.5)*T,y=(s[1]+.5)*T; ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,15,0,7); ctx.fill();
+    ctx.strokeStyle='#000a'; ctx.lineWidth=3; ctx.stroke(); ctx.fillStyle='#fff'; ctx.font='bold 15px system-ui'; ctx.fillText(n+1,x,y+1); });
+  const d=ED.drag; if(d&&d.rect){ const x0=Math.min(d.i0,d.i)*T,y0=Math.min(d.j0,d.j)*T; ctx.fillStyle=d.erase?'rgba(255,80,80,.25)':'rgba(255,210,80,.25)'; ctx.strokeStyle='#ffd166'; ctx.lineWidth=2/z;
+    ctx.fillRect(x0,y0,(Math.abs(d.i-d.i0)+1)*T,(Math.abs(d.j-d.j0)+1)*T); ctx.strokeRect(x0,y0,(Math.abs(d.i-d.i0)+1)*T,(Math.abs(d.j-d.j0)+1)*T); }
+  else if(ED.hover){ const [i,j]=ED.hover; ctx.strokeStyle=edBorder(i,j)?'#ff6b6b':'#fff'; ctx.lineWidth=2/z; ctx.strokeRect(i*T,j*T,T,T); }
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  if(ED.hover){ ctx.fillStyle='#fffa'; ctx.font='12px system-ui'; ctx.textAlign='right'; ctx.fillText(ED.hover[0]+', '+ED.hover[1],W-12,H-12); }
+}
+document.getElementById('openEditor').onclick=()=>openEditor(false);
+document.getElementById('eBack').onclick=closeEditor;
+document.getElementById('eNew').onclick=()=>{ if(confirm('Start a blank map? Unsaved changes are lost.')) edLoad(edBlank(ED.L.theme),null); };
+document.getElementById('eUndo').onclick=edUndo;
+document.getElementById('eSave').onclick=edSave;
+document.getElementById('eExport').onclick=edExport;
+document.getElementById('eImport').onclick=()=>document.getElementById('eFile').click();
+document.getElementById('eFile').onchange=e=>{ if(e.target.files[0]) edImport(e.target.files[0]); e.target.value=''; };
+document.getElementById('eDelete').onclick=()=>{ const C=edCustoms(); if(!ED.key||!C[ED.key]) return edMsg('This map isn\'t saved yet.');
+  if(!confirm('Delete "'+C[ED.key].name+'"?')) return; delete C[ED.key]; localStorage.setItem(CUSTOM_LS,JSON.stringify(C)); ED.key=null; edRegisterCustoms(); edMsg('Deleted.'); };
+document.getElementById('eTheme').onchange=e=>edSetTheme(e.target.value);
+document.getElementById('eClearDeco').onclick=()=>{ ED.L.decals=[]; ED.L.overlays=[]; ED.L.bases=[]; ED.dirty=true; edMsg('Removed decals, rocks and base art.'); };
+document.querySelectorAll('[data-etest]').forEach(b=>b.onclick=()=>{ const [m,r]=b.dataset.etest.split(':'); edTest(m,r); });
+document.getElementById('eCheck').onclick=()=>{ const p=edCheck(); edMsg(p.length?p.join(' '):'Looks good: spawns, zones and paths all check out.'); };
+edRegisterCustoms();
+
 // ======================= LOOP =======================
 let last=performance.now();
 function frame(now){
   const dt=Math.min(0.033,(now-last)/1000); last=now;
+  if(state==='edit'){ edUpdate(dt); edRender(); requestAnimationFrame(frame); return; }
   if(state==='play') update(dt);
   else if(state==='over') { update(dt*0.3); }
   render();
