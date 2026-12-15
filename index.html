@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v8.2</p>
+  <p class="sub">Top-down toy blaster prototype v9</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -44,7 +44,7 @@
       <button data-mode="hns" data-role="seek">Seek</button><button class="alt" data-mode="hns" data-role="hide">Hide</button></div>
   </div>
   <div class="classes"><span class="clab">Your class (Arena &amp; Extraction)</span>
-    <button class="cls on" data-cls="assault">Assault</button><button class="cls" data-cls="sniper">Sniper</button><button class="cls" data-cls="heavy">Heavy</button>
+    <button class="cls on" data-cls="assault">Assault</button><button class="cls" data-cls="sniper">Sniper</button><button class="cls" data-cls="heavy">Heavy</button><button class="cls" data-cls="support">Support</button>
     <p id="clsDesc"></p></div>
   <div class="classes"><span class="clab">Map</span>
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="playroom">Playroom (classic)</button></div>
@@ -71,20 +71,23 @@ const CFG = {
   coneAngle: 90*Math.PI/180, coneLenHip: 470, coneLenAim: 780,
   camMargin: 70, camLag: 36,
   dashSpeed: 1050, dashTime: 0.2, dashCd: 3,
-  smokeCd: 30, smokeThrow: 540, smokeR: 135, smokeLife: 10,
+  smokeCd: 30, smokeThrow: 540, smokeR: 135, smokeLife: 5, smokeFuse: 0.5,
+  careLife: 10, careR: 26, barrierHp: 3,
   pickupR: 24, maxPickups: 110,
   darkness: 0.84,
   hearFoot: 470, hearDash: 650, hearShot: 1600, hearClack: 520, hearSmoke: 1300,
 };
 const CLASSES={
-  assault:{name:'Assault',dmg:1,mag:10,delay:0.3,q:'smoke',e:'boost',qCd:15,eCd:15,
-    desc:'1 dmg, 10 darts, a shot every 0.3s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
-  sniper:{name:'Sniper',dmg:2,mag:5,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
-    desc:'2 dmg, 5 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
+  assault:{name:'Assault',dmg:1,mag:10,delay:0.3,acc:0.5,q:'smoke',e:'boost',qCd:10,eCd:15,
+    desc:'1 dmg, 10 darts, a shot every 0.3s, twice as accurate. Q: smoke grenade (pops 0.5s after landing, 1 dmg to enemies in the cloud, lasts 5s). E: combat boost (+30% move speed for 10s).'},
+  sniper:{name:'Sniper',dmg:2,mag:5,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,maxScanners:2,
+    desc:'2 dmg, 5 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, two down at once, they stay after you die).'},
   heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
     desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
+  support:{name:'Support',dmg:1,mag:9,delay:0.5,pellets:3,pelletSpread:10,q:'care',e:'barrier',qCd:10,eCd:15,
+    desc:'Shotgun: 3 pellets in a 10° spread, 1 dmg each, 9 darts, a shot every 0.5s (still fires with 1-2 left). Q: throw a care package (refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s). E: barrier bubble (walk through it, darts cannot pass, 3 HP, lights up the area around it).'},
 };
-const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',shield:'SHIELD'};
+const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',shield:'SHIELD',care:'CARE PKG',barrier:'BARRIER'};
 const TIERS={ rookie:{name:'Rookie',stars:1,react:.6,err:.09,turn:5,dodge:.15,sight:.8,abil:.5},
               regular:{name:'Regular',stars:2,react:.35,err:.035,turn:8,dodge:.45,sight:.95,abil:1},
               veteran:{name:'Veteran',stars:3,react:.17,err:.01,turn:11.5,dodge:.8,sight:1.05,abil:1.7} };
@@ -181,7 +184,7 @@ function loadArt(name,path,scale=3,white=false){ artPending++; const im=new Imag
     if(--artPending===0) artWaiters.forEach(f=>f()); };
   im.onerror=()=>{ if(--artPending===0) artWaiters.forEach(f=>f()); }; im.src=path; }
 for(const k of ['me','ally','foe','seeker','hider']) loadArt('char_'+k,'assets/sprites/char_'+k+'.svg',4,true);
-for(const k of ['blaster','dart','artifact','grenade','icon_dart','icon_heart','icon_heart_empty','icon_dash','icon_smoke','icon_boost','icon_scan','icon_scanner','icon_flash','icon_shield','icon_quickdraw','icon_infammo']) loadArt(k,'assets/sprites/'+k+'.svg',4);
+for(const k of ['blaster','dart','artifact','grenade','icon_dart','icon_heart','icon_heart_empty','icon_dash','icon_smoke','icon_boost','icon_scan','icon_scanner','icon_flash','icon_shield','icon_quickdraw','icon_infammo','icon_care','icon_barrier','icon_heart_blue']) loadArt(k,'assets/sprites/'+k+'.svg',4);
 const ENV=['floor_tile','rug_arena','base_red','base_green','zone_A','zone_B','wall_1','wall_2','wall_3','wall_5','wall_8','crate_1x1','crate_2x2','crate_3x1','crate_1x3','pillar_purple_2x2','pillar_gold_1x1','pillar_gold_2x2'];
 for(const k of ENV) loadArt(k,'assets/env/'+k+'.svg',k.startsWith('wall')||k==='floor_tile'?1:2);
 const MAPFILES=["mansion/base_green.svg", "mansion/base_red.svg", "mansion/decal_debris.svg", "mansion/decal_hall_rug.svg", "mansion/decal_scorch.svg", "mansion/floor.svg", "mansion/obs_column_1x1.svg", "mansion/obs_column_2x2.svg", "mansion/obs_rubble_1x1.svg", "mansion/obs_rubble_2x2.svg", "mansion/obs_sofa_1x3.svg", "mansion/obs_sofa_3x1.svg", "mansion/obs_table_2x2.svg", "mansion/wall_border.svg", "mansion/wall_brick.svg", "mansion/wall_plaster.svg", "mansion/wall_rubble.svg", "mansion/zone_A.svg", "mansion/zone_B.svg", "woods/base_green.svg", "woods/base_red.svg", "woods/crown_lg.svg", "woods/crown_md.svg", "woods/crown_sm.svg", "woods/decal_crater.svg", "woods/decal_creek.svg", "woods/decal_puddle.svg", "woods/decal_scorch.svg", "woods/floor.svg", "woods/obs_boulder_1x1.svg", "woods/obs_boulder_2x2.svg", "woods/obs_log_1x3.svg", "woods/obs_log_3x1.svg", "woods/obs_sandbags_2x2.svg", "woods/obs_sandbags_3x1.svg", "woods/obs_stump_1x1.svg", "woods/overlay_rock_lg.svg", "woods/overlay_rock_md.svg", "woods/overlay_rock_sm.svg", "woods/wall_border.svg", "woods/wall_rock.svg", "woods/wall_treeline.svg", "woods/zone_A.svg", "woods/zone_B.svg"];
@@ -399,11 +402,11 @@ function makeEnt(x,y,team,opts={}){
 function applyClass(e,k){ const c=CLASSES[k]; e.cls=k; e.dmg=c.dmg; e.mag=c.mag; e.ammo=c.mag; e.fireDelay=c.delay; e.coneMul=c.view||1; e.dartMul=c.dartMul||1; return e; }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function tierMix(n){ const base=shuffle(['rookie','regular','veteran']); const out=[]; for(let i=0;i<n;i++) out.push(TIERS[base[i%3]]); return shuffle(out); }
-function classMix(n){ const base=shuffle(['assault','sniper','heavy']); const out=[]; for(let i=0;i<n;i++) out.push(base[i%3]); return shuffle(out); }
-let playerClass='assault'; let pings=[], scanners=[], flashes=[];
+function classMix(n){ const base=shuffle(['assault','sniper','heavy','support']); const out=[]; for(let i=0;i<n;i++) out.push(base[i%4]); return shuffle(out); }
+let playerClass='assault'; let pings=[], scanners=[], flashes=[], cares=[], barriers=[];
 function startGame(m,r){
   mode=m; role=r||'atk'; if(curMap!==selMap) loadMap(selMap); drawFloor(mode);
-  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[];
+  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[]; cares=[]; barriers=[];
   game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''};
   if(mode==='arena'){
     game.limit=180; game.tags={1:0,2:0}; game.tagGoal=30;
@@ -509,13 +512,16 @@ function shoot(s){
   s.trigT=0.12;
   if(s.dead||s.frozen||s.fireT>0||s.dashT>0) return;
   const inf = s.infT>0;
+  const C=CLASSES[s.cls]||{};
   if(s.ammo<=0 && !inf){ if(s.isPlayer&&mouse.lPressed){ sfx('empty',0.4,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'empty!',c:'#ff6b6b'}); } s.fireT=0.25; return; }
-  if(!inf) s.ammo--;
+  const n = (C.pellets && mode!=='hns') ? (inf?C.pellets:Math.min(C.pellets,s.ammo)) : 1;
+  if(!inf) s.ammo-=n;
   s.fireT = s.fireDelay;
-  const spread=(s.aiming?CFG.spreadAim:CFG.spreadHip)+(s.isPlayer?0:s.sk.err), a=s.face+rand(-spread,spread);
+  const spread=(s.aiming?CFG.spreadAim:CFG.spreadHip)*((mode!=='hns'&&C.acc)||1)+(s.isPlayer?0:s.sk.err), a=s.face+rand(-spread,spread);
   const sx=s.x+Math.cos(s.face)*(CFG.playerR+8), sy=s.y+Math.sin(s.face)*(CFG.playerR+8);
-  if(pointInWall(sx,sy)) { if(!inf) dropDart(s.x,s.y,a,s); return; }
-  spawnDart(s,a,sx,sy,inf);
+  if(pointInWall(sx,sy)) { if(!inf) for(let k=0;k<n;k++) dropDart(s.x,s.y,a,s); return; }
+  if(n===1) spawnDart(s,a,sx,sy,inf);
+  else { const step=(C.pelletSpread*Math.PI/180)/(C.pellets-1); for(let k=0;k<n;k++) spawnDart(s,a+(k-(n-1)/2)*step,sx,sy,inf); }
   for(let i=0;i<4;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#fff8',r:2});
   s.recoil=1;
   emit(s,'shot',s.x,s.y);
@@ -537,6 +543,9 @@ function useAbility(s,slot,target){
   else if(kind==='shield'){ s.shieldT=CFG.shieldTime; s.shieldBreak=0; emit(s,'clack',s.x,s.y); }
   else if(kind==='scan'){ s.scanPulses=3; s.scanT=0; }
   else if(kind==='scanner') throwGrenade(s,target||{x:s.x,y:s.y},'scanner');
+  else if(kind==='care') throwGrenade(s,target||{x:s.x,y:s.y},'care');
+  else if(kind==='barrier'){ for(let j=barriers.length-1;j>=0;j--) if(barriers[j].owner===s) barriers.splice(j,1);
+    barriers.push({x:s.x,y:s.y,r:CFG.playerR*2,hp:CFG.barrierHp,team:s.team,owner:s,t:0,hitT:0}); emit(s,'clack',s.x,s.y); }
   s[cdKey]=C[cdKey];
   return true;
 }
@@ -643,6 +652,7 @@ function updatePlayer(dt){
 }
 
 // ======================= BOT AI =======================
+function barrierView(br){ return br.r+3*CFG.playerR*2; } // inside + 3 player-widths outside
 function canSee(b,t){
   if(t.dead) return false;
   const d2=dist2(b.x,b.y,t.x,t.y), len=b.coneLen*0.95*(b.sk?b.sk.sight:1);
@@ -671,6 +681,8 @@ function updateBot(b,dt){
       const d=dist2(b.x,b.y,o.x,o.y); if(d<bd){ bd=d; b.lastSeen={x:o.x,y:o.y,t:1.5}; } } } } }
   if(!foe && !b.lastSeen) for(const sc of scanners){ if(sc.team!==b.team) continue; for(const o of ents){ if(o.dead||!isFoe(b,o)) continue;
     if(dist2(o.x,o.y,sc.x,sc.y)<(CFG.coneLenHip/2)**2 && lineOfSight(sc.x,sc.y,o.x,o.y)){ b.lastSeen={x:o.x,y:o.y,t:2}; break; } } }
+  if(!foe && !b.lastSeen) for(const br of barriers){ if(br.team!==b.team) continue; const L=barrierView(br); for(const o of ents){ if(o.dead||!isFoe(b,o)) continue;
+    if(dist2(o.x,o.y,br.x,br.y)<L*L && lineOfSight(br.x,br.y,o.x,o.y)){ b.lastSeen={x:o.x,y:o.y,t:2}; break; } } }
   if(b.heard) { b.heard.t-=dt; if(b.heard.t<=0) b.heard=null; }
   if(b.lastSeen){ b.lastSeen.t-=dt; if(b.lastSeen.t<=0) b.lastSeen=null; }
   b.aiming=false;
@@ -715,6 +727,9 @@ function botCombatAbilities(b,foe,d,dt){
   } else if(b.cls==='heavy'){
     if(b.qCd<=0 && d<520 && (b.ammo<=4 || b.hp<b.maxHp) && Math.random()<r*2) useAbility(b,'q');
     if(b.eCd<=0 && (b.hitFlash>0 || b.hp<b.maxHp) && Math.random()<r*3) useAbility(b,'e');
+  } else if(b.cls==='support'){
+    if(b.eCd<=0 && (b.hitFlash>0 || b.hp<b.maxHp) && Math.random()<r*3) useAbility(b,'e');
+    if(b.qCd<=0 && (b.ammo<=3 || b.hp<b.maxHp) && Math.random()<r*1.5) useAbility(b,'q',{x:b.x-Math.cos(b.face)*40,y:b.y-Math.sin(b.face)*40});
   } else if(b.cls==='sniper'){
     if(b.qCd<=0 && d<380 && Math.abs(angDiff(b.face,Math.atan2(foe.y-b.y,foe.x-b.x)))<0.25 && Math.random()<r*2) useAbility(b,'q');
     if(b.hp===1 && b.eCd<=0 && Math.random()<r) useAbility(b,'e',{x:b.x,y:b.y});
@@ -723,7 +738,8 @@ function botCombatAbilities(b,foe,d,dt){
 function botIdleAbilities(b,moving,dt){
   if(mode==='hns') return; const r=dt*b.sk.abil;
   if(b.cls==='sniper'){
-    if(b.eCd<=0 && !scanners.some(s=>s.owner===b) && Math.random()<r*0.12) useAbility(b,'e',{x:b.x+Math.cos(b.face)*260,y:b.y+Math.sin(b.face)*260}); }
+    if(b.eCd<=0 && scanners.filter(s=>s.owner===b).length<2 && Math.random()<r*0.12) useAbility(b,'e',{x:b.x+Math.cos(b.face)*260,y:b.y+Math.sin(b.face)*260}); }
+  if(b.cls==='support' && b.qCd<=0){ const mate=ents.find(a=>a!==b&&!a.dead&&a.team===b.team&&(a.ammo<=2||a.hp<a.maxHp)&&dist2(a.x,a.y,b.x,b.y)<400*400&&lineOfSight(b.x,b.y,a.x,a.y)); if(mate && Math.random()<r*2) useAbility(b,'q',{x:mate.x,y:mate.y}); }
   if(b.cls==='assault' && moving && b.eCd<=0 && Math.random()<r*0.03) useAbility(b,'e');
 }
 function roam(b){
@@ -792,8 +808,13 @@ function update(dt){
   for(let i=grenades.length-1;i>=0;i--){ const g=grenades[i]; g.t+=dt; const k=Math.min(1,g.t/g.dur);
     g.x=g.sx+(g.tx-g.sx)*k; g.y=g.sy+(g.ty-g.sy)*k; g.h=Math.sin(k*Math.PI)*45;
     if(k>=1 && g.type==='flash'){ doFlash(g.x,g.y); grenades.splice(i,1); continue; }
-    if(k>=1 && g.type==='scanner'){ const o=g.owner; grenades.splice(i,1); if(!o||o.dead) continue;
-      for(let j=scanners.length-1;j>=0;j--) if(scanners[j].owner===o) scanners.splice(j,1);
+    if(k>=1 && g.type==='care'){ grenades.splice(i,1); cares.push({x:g.x,y:g.y,team:g.owner.team,t:0}); emit(g.owner,'clack',g.x,g.y); continue; }
+    if(k>=1 && g.type==='smoke'){ g.fuse=(g.fuse===undefined?CFG.smokeFuse:g.fuse)-dt; if(g.fuse>0) continue;
+      const o=g.owner; for(const e of ents){ if(e.dead||!o||!isFoe(e,o)) continue; if(dist2(e.x,e.y,g.x,g.y)<CFG.smokeR**2 && wallLOS(g.x,g.y,e.x,e.y)) hit(e,o,1); }
+      for(let q=0;q<16;q++) particles.push({x:g.x,y:g.y,vx:rand(-260,260),vy:rand(-260,260),t:.35,c:'#ffd166',r:3}); }
+    if(k>=1 && g.type==='scanner'){ const o=g.owner; grenades.splice(i,1); if(!o) continue;
+      const mine=scanners.filter(x=>x.owner===o), maxS=(CLASSES[o.cls]&&CLASSES[o.cls].maxScanners)||1;
+      while(mine.length>=maxS){ const old=mine.shift(); scanners.splice(scanners.indexOf(old),1); }
       scanners.push({x:g.x,y:g.y,hp:CFG.scannerHp,team:o.team,owner:o,t:0}); emit(o,'clack',g.x,g.y); continue; }
     if(k>=1){ smokes.push({x:g.x,y:g.y,r:10,t:0,alpha:1,puffs:Array.from({length:18},()=>({a:rand(0,7),d:rand(0,.85),s:rand(.35,.7),w:rand(-.25,.25),ph:rand(0,7)}))});
       emit(null,'smoke',g.x,g.y); grenades.splice(i,1); } }
@@ -807,7 +828,12 @@ function update(dt){
   for(let i=pings.length-1;i>=0;i--){ pings[i].t-=dt; if(pings[i].t<=0) pings.splice(i,1); }
   for(let i=flashes.length-1;i>=0;i--){ flashes[i].t+=dt; if(flashes[i].t>0.5) flashes.splice(i,1); }
   for(const sc of scanners){ sc.t+=dt; if(sc.hitT>0) sc.hitT-=dt; }
-  for(let i=scanners.length-1;i>=0;i--) if(scanners[i].owner.dead) scanners.splice(i,1);
+  // care packages: refill + 1 HP (overheal to max+1) for the thrower's team
+  for(let i=cares.length-1;i>=0;i--){ const c=cares[i]; c.t+=dt; if(c.t>=CFG.careLife){ cares.splice(i,1); continue; }
+    for(const e of ents){ if(e.dead||e.team!==c.team||dist2(e.x,e.y,c.x,c.y)>CFG.careR**2) continue; if(e.ammo>=e.mag && e.hp>e.maxHp) continue;
+      e.ammo=e.mag; e.hp=Math.min(e.maxHp+1,e.hp+1); cares.splice(i,1); emit(e,'clack',c.x,c.y);
+      popups.push({x:e.x,y:e.y-34,t:1,txt:e.hp>e.maxHp?'+1 HP (over)':'+1 HP, ammo full',c:'#4cc9f0'}); break; } }
+  for(const b of barriers){ b.t+=dt; b.hitT-=dt; }
   updateMode(dt);
   // camera: smooth follow, clamped so the cone always fits on screen
   const k=1-Math.exp(-dt*10); cam.x+=(player.x-cam.x)*k; cam.y+=(player.y-cam.y)*k;
@@ -834,6 +860,12 @@ function updateDarts(dt){
             for(let k=0;k<6;k++) particles.push({x:d.x,y:d.y,vx:rand(-120,120),vy:rand(-120,120),t:.3,c:'#a8ecff',r:2.5}); break; }
           if(dist2(t.x,t.y,d.x,d.y)<(CFG.playerR+4)**2){ hit(t,d.owner,d.dmg||1); d.vx*=-0.6; d.vy*=-0.6; bounceOff(d,rand(.2,.35)); break; }
         }
+        if(d.state==='fly') for(let k=barriers.length-1;k>=0;k--){ const b=barriers[k];
+          const inNow=dist2(b.x,b.y,d.x,d.y)<b.r*b.r, inPrev=dist2(b.x,b.y,px,py)<b.r*b.r; if(inNow===inPrev) continue;
+          d.x=px; d.y=py; d.vx*=-0.5; d.vy*=-0.5; bounceOff(d,rand(.2,.35)); emit(d.owner,'clack',d.x,d.y); b.hitT=.2;
+          for(let q=0;q<6;q++) particles.push({x:px,y:py,vx:rand(-120,120),vy:rand(-120,120),t:.3,c:'#7bed9f',r:2.5});
+          if(isFoe(d.owner,b)){ b.hp-=d.dmg||1; if(b.hp<=0){ barriers.splice(k,1); for(let q=0;q<20;q++){ const a=rand(0,7); particles.push({x:b.x+Math.cos(a)*b.r,y:b.y+Math.sin(a)*b.r,vx:Math.cos(a)*rand(60,180),vy:Math.sin(a)*rand(60,180),t:.5,c:'#7bed9f',r:3}); } } }
+          break; }
         if(d.state==='fly') for(let k=scanners.length-1;k>=0;k--){ const sc=scanners[k]; if(sc.team===d.owner.team) continue;
           if(dist2(sc.x,sc.y,d.x,d.y)<14*14){ sc.hp-=d.dmg||1; sc.hitT=.2; d.vx*=-0.5; d.vy*=-0.5; bounceOff(d,rand(.2,.35)); emit(d.owner,'clack',d.x,d.y);
             if(sc.hp<=0){ scanners.splice(k,1); for(let q=0;q<14;q++) particles.push({x:sc.x,y:sc.y,vx:rand(-200,200),vy:rand(-200,200),t:.5,c:'#4cc9f0',r:3}); } break; } }
@@ -920,7 +952,7 @@ function drawEnt(c,s){
   if(artifact&&artifact.carrier===s){ if(ART.artifact) c.drawImage(ART.artifact,s.x-11,s.y-44+Math.sin(game.time*6)*2,22,22); else { c.fillStyle='#ffd166'; c.beginPath(); c.arc(s.x,s.y-26,7,0,7); c.fill(); } }
 }
 function drawHpPips(c,s){ if(s.isPlayer) return;
-  if(s.maxHp>1) for(let i=0;i<s.maxHp;i++){ c.fillStyle=i<s.hp?'#ff4757':'#0006'; c.fillRect(s.x-15+i*11,s.y-CFG.playerR-12,9,4);}
+  if(s.maxHp>1) for(let i=0;i<Math.max(s.maxHp,s.hp);i++){ c.fillStyle=i>=s.maxHp?'#4cc9f0':i<s.hp?'#ff4757':'#0006'; c.fillRect(s.x-15+i*11,s.y-CFG.playerR-12,9,4);}
   if(s.sk) for(let i=0;i<s.sk.stars;i++){ const x=s.x-(s.sk.stars-1)*5+i*10, y=s.y-CFG.playerR-19; c.fillStyle='#ffd166'; c.beginPath(); for(let k=0;k<10;k++){ const r=k%2?1.8:4, a=-Math.PI/2+k*Math.PI/5; c.lineTo(x+Math.cos(a)*r,y+Math.sin(a)*r);} c.closePath(); c.fill(); } }
 function drawDart(c,x,y,z,a,flying,alpha=1){
   c.globalAlpha=alpha;
@@ -939,6 +971,19 @@ function drawSmoke(c,s){
   const g=c.createRadialGradient(s.x,s.y,0,s.x,s.y,s.r); g.addColorStop(0,`rgba(208,212,220,${0.9*s.alpha})`); g.addColorStop(0.7,`rgba(200,205,214,${0.7*s.alpha})`); g.addColorStop(1,'rgba(200,205,214,0)');
   c.fillStyle=g; c.beginPath(); c.arc(s.x,s.y,s.r,0,7); c.fill();
 }
+function drawCare(c,k){
+  const blink=k.t>CFG.careLife-3 && Math.floor(k.t*6)%2; if(blink) return; const bob=Math.sin(k.t*4)*2;
+  c.fillStyle='rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(k.x+3,k.y+6,14,8,0,0,7); c.fill();
+  if(ART.icon_care) c.drawImage(ART.icon_care,k.x-16,k.y-18+bob,32,32);
+  if(k.team===player.team){ c.strokeStyle='rgba(76,201,240,.5)'; c.lineWidth=2/cam.zoom; c.beginPath(); c.arc(k.x,k.y,CFG.careR+6,0,7); c.stroke(); } }
+function drawBarrier(c,b){
+  const col=b.team===player.team?'123,237,159':'255,122,26', pulse=0.5+0.5*Math.sin(b.t*3);
+  const g=c.createRadialGradient(b.x,b.y,b.r*0.4,b.x,b.y,b.r); g.addColorStop(0,`rgba(${col},0.05)`); g.addColorStop(1,`rgba(${col},${0.28+(b.hitT>0?0.35:0)})`);
+  c.fillStyle=g; c.beginPath(); c.arc(b.x,b.y,b.r,0,7); c.fill();
+  c.strokeStyle=b.hitT>0?'#fff':`rgba(${col},${0.7+0.3*pulse})`; c.lineWidth=2.5; c.beginPath(); c.arc(b.x,b.y,b.r,0,7); c.stroke();
+  c.strokeStyle='rgba(255,255,255,.55)'; c.lineWidth=2; c.beginPath(); c.arc(b.x,b.y,b.r*0.78,-2.5,-1.6); c.stroke();
+  for(let i=0;i<b.hp;i++){ c.fillStyle=`rgb(${col})`; c.fillRect(b.x-10+i*7,b.y-b.r-8,5,3); }
+  if(b.team===player.team){ c.strokeStyle='rgba(123,237,159,.25)'; c.lineWidth=2/cam.zoom; c.setLineDash([6,8]); c.beginPath(); c.arc(b.x,b.y,barrierView(b),0,7); c.stroke(); c.setLineDash([]); } }
 function drawScanner(c,sc){
   c.save(); c.translate(sc.x,sc.y);
   c.fillStyle='rgba(29,27,46,.25)'; c.beginPath(); c.ellipse(4,6,12,9,0,0,7); c.fill();
@@ -981,6 +1026,9 @@ function render(){
   if(!blind) for(const sc of scanners){ if(sc.team!==p.team) continue; const L=CFG.coneLenHip/2;
     exF.push({x:sc.x,y:sc.y,len:L,poly:visionPoly(sc.x,sc.y,0,L,Math.PI,true).slice(1)});
     exW.push({x:sc.x,y:sc.y,len:L,poly:visionPoly(sc.x,sc.y,0,L,Math.PI,false).slice(1)}); }
+  if(!blind) for(const br of barriers){ if(br.team!==p.team) continue; const L=barrierView(br);
+    exF.push({x:br.x,y:br.y,len:L,poly:visionPoly(br.x,br.y,0,L,Math.PI,true).slice(1)});
+    exW.push({x:br.x,y:br.y,len:L,poly:visionPoly(br.x,br.y,0,L,Math.PI,false).slice(1)}); }
   if(!blind && mode!=='hns') for(const a of ents){ if(a===p||a.dead||isFoe(a,p)) continue; const L=a.coneLen;
     exF.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,true)});
     exW.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,false)}); }
@@ -994,6 +1042,8 @@ function render(){
   for(const pt of particles){ yctx.globalAlpha=clamp(pt.t*4,0,1); yctx.fillStyle=pt.c; yctx.beginPath(); yctx.arc(pt.x,pt.y,pt.r,0,7); yctx.fill(); } yctx.globalAlpha=1;
   for(const e of ents) if(!e.dead && e!==p && isFoe(e,p)){ drawEnt(yctx,e); drawHpPips(yctx,e); }
   for(const sc of scanners) if(sc.team!==p.team) drawScanner(yctx,sc);
+  for(const c of cares) if(c.team!==p.team) drawCare(yctx,c);
+  for(const b of barriers) if(b.team!==p.team) drawBarrier(yctx,b);
   for(const d of darts) drawDart(yctx,d.x,d.y,d.z,d.a,d.state==='fly');
   for(const g of grenades){ yctx.fillStyle='rgba(0,0,0,.25)'; yctx.beginPath(); yctx.arc(g.x,g.y,6,0,7); yctx.fill(); if(ART.grenade){ yctx.save(); yctx.translate(g.x,g.y-g.h); yctx.rotate((g.spin=(g.spin||0)+0.25)); yctx.drawImage(ART.grenade,-9,-9,18,18); yctx.restore(); } else { yctx.fillStyle='#636e72'; yctx.beginPath(); yctx.arc(g.x,g.y-g.h,7,0,7); yctx.fill(); } }
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)>70*70) drawPopup(yctx,pu);
@@ -1013,10 +1063,12 @@ function render(){
   camXf(ctx,DPR);
   drawArtifact(ctx);
   for(const sc of scanners) if(sc.team===p.team) drawScanner(ctx,sc);
+  for(const c of cares) if(c.team===p.team) drawCare(ctx,c);
   for(const pg of pings) if(pg.team===p.team) drawPing(ctx,pg);
   for(const f of flashes){ const k=f.t/0.5; ctx.globalAlpha=(1-k)*.9; const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,40+k*220); g.addColorStop(0,'#fffef5'); g.addColorStop(1,'rgba(255,254,245,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(f.x,f.y,40+k*220,0,7); ctx.fill(); ctx.globalAlpha=1; }
   for(const e of ents) if(!e.dead && e!==p && !isFoe(e,p)){ drawEnt(ctx,e); ctx.fillStyle='#fff'; ctx.font=`bold ${11/cam.zoom}px system-ui`; ctx.textAlign='center'; ctx.fillText(e.name,e.x,e.y-26); }
   if(!p.dead) drawEnt(ctx,p);
+  for(const b of barriers) if(b.team===p.team) drawBarrier(ctx,b);
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)<=70*70) drawPopup(ctx,pu);
   if(game.whiteT>0){ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=`rgba(255,253,240,${game.whiteT/0.35*0.8})`; ctx.fillRect(0,0,W,H); }
   drawHUD(inSmoke,blind);
@@ -1048,7 +1100,7 @@ function drawHUD(inSmoke,blind){
       ringMarker(psx,psy,Math.atan2(y-p.y,x-p.x),CFG.playerR*z+70,c,10,.9); }
   }
   // ---- crosshair
-  const spread=p.aiming?CFG.spreadAim:CFG.spreadHip, mw=screenToWorld(mouse.x,mouse.y), md=Math.hypot(mw.x-p.x,mw.y-p.y);
+  const spread=(p.aiming?CFG.spreadAim:CFG.spreadHip)*((mode!=="hns"&&CLASSES[p.cls].acc)||1), mw=screenToWorld(mouse.x,mouse.y), md=Math.hypot(mw.x-p.x,mw.y-p.y);
   const gap=Math.max(4,Math.tan(spread)*md*z); ctx.strokeStyle=p.ammo>0?'#fff':'#ff4757'; ctx.lineWidth=2; ctx.lineCap='butt'; ctx.beginPath();
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ ctx.moveTo(mouse.x+dx*gap,mouse.y+dy*gap); ctx.lineTo(mouse.x+dx*(gap+8),mouse.y+dy*(gap+8)); } ctx.stroke();
   // ---- ammo / hp
@@ -1059,16 +1111,16 @@ function drawHUD(inSmoke,blind){
     const s=p.mag>10?.5:p.mag>5?.7:1; ctx.scale(s,s); if(ART.dart) ctx.drawImage(ART.dart,-17,-6,34,12); else { ctx.fillStyle='#ff6b00'; ctx.fillRect(-12,-5,22,10); ctx.fillStyle='#ff3b3b'; ctx.beginPath(); ctx.arc(10,0,5,0,7); ctx.fill(); } ctx.restore(); }
   ctx.globalAlpha=1; const hx=bx+p.mag*pipW+14;
   if(p.lives!==Infinity && p.lives>1 || p.team===1&&mode==='hns'){ ctx.fillStyle='#fff'; ctx.fillText('LIVES',hx,by-14); ctx.fillStyle='#ff4757'; ctx.font='bold 26px system-ui'; ctx.fillText(`${Math.max(0,p.lives)}`,hx,by+22); }
-  else { ctx.fillStyle='#fff'; ctx.fillText('HP',hx,by-14); for(let i=0;i<p.maxHp;i++){ const ic=ART[i<p.hp?'icon_heart':'icon_heart_empty']; if(ic) ctx.drawImage(ic,hx-4+i*26,by-1,24,24); else { ctx.fillStyle=i<p.hp?'#ff4757':'#fff3'; ctx.beginPath(); ctx.arc(hx+7+i*20,by+12,7,0,7); ctx.fill(); } } }
+  else { ctx.fillStyle='#fff'; ctx.fillText('HP',hx,by-14); for(let i=0;i<Math.max(p.maxHp,p.hp);i++){ const ic=ART[i>=p.maxHp?'icon_heart_blue':i<p.hp?'icon_heart':'icon_heart_empty']; if(ic) ctx.drawImage(ic,hx-4+i*26,by-1,24,24); else { ctx.fillStyle=i<p.hp?'#ff4757':'#fff3'; ctx.beginPath(); ctx.arc(hx+7+i*20,by+12,7,0,7); ctx.fill(); } } }
   // ---- cooldowns
-  const cd=(x,label,key,t,max)=>{ const y=H-56; ctx.fillStyle='rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x,y,28,0,7); ctx.fill();
+  const cd=(x,label,key,t,max,icon)=>{ const y=H-56; ctx.fillStyle='rgba(0,0,0,.55)'; ctx.beginPath(); ctx.arc(x,y,28,0,7); ctx.fill();
     if(t>0){ ctx.fillStyle='rgba(255,255,255,.25)'; ctx.beginPath(); ctx.moveTo(x,y); ctx.arc(x,y,28,-Math.PI/2,-Math.PI/2+Math.PI*2*(t/max)); ctx.closePath(); ctx.fill(); }
     ctx.strokeStyle=t>0?'#fff4':'#7bed9f'; ctx.lineWidth=3; ctx.beginPath(); ctx.arc(x,y,28,0,7); ctx.stroke();
-    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font=`bold ${label.length>6?10:12}px system-ui`; const ic=ART['icon_'+label.toLowerCase()];
+    ctx.fillStyle='#fff'; ctx.textAlign='center'; ctx.font=`bold ${label.length>6?10:12}px system-ui`; const ic=ART['icon_'+(icon||label.toLowerCase())];
     if(t>0||!ic) ctx.fillText(t>0?Math.ceil(t)+'s':label,x,y+5); else ctx.drawImage(ic,x-15,y-15,30,30);
     ctx.font='bold 11px system-ui'; ctx.fillStyle='#ffb21e'; ctx.fillText(key,x,H-16); };
   const PC=CLASSES[p.cls];
-  cd(W-230,'DASH','SHIFT',p.dashCd,CFG.dashCd); cd(W-150,ABIL[PC.q],'Q',p.qCd,PC.qCd); cd(W-70,ABIL[PC.e],'E',p.eCd,PC.eCd);
+  cd(W-230,'DASH','SHIFT',p.dashCd,CFG.dashCd); cd(W-150,ABIL[PC.q],'Q',p.qCd,PC.qCd,PC.q); cd(W-70,ABIL[PC.e],'E',p.eCd,PC.eCd,PC.e);
   const act=[]; if(p.boostT>0) act.push(`BOOST ${p.boostT.toFixed(1)}s`); if(p.shieldT>0) act.push(`SHIELD ${p.shieldT.toFixed(1)}s`); if(p.flashT>0) act.push('FLASHED!'); if(p.scanPulses>0) act.push('SCANNING'); if(p.qdShots>0) act.push('QUICK DRAW!'); if(p.infT>0) act.push(`INFINITE AMMO ${p.infT.toFixed(1)}s`);
   if(act.length){ ctx.fillStyle='#a8ecff'; ctx.textAlign='center'; ctx.font='bold 14px system-ui'; ctx.fillText(act.join('   '),W/2,H-70); }
   // ---- mode status
