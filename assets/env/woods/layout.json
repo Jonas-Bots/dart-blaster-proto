@@ -1,0 +1,2789 @@
+{
+ "name": "woods",
+ "version": 1,
+ "tile": 40,
+ "cols": 64,
+ "rows": 42,
+ "worldW": 2560,
+ "worldH": 1680,
+ "paths": "relative to assets/env/",
+ "floor": "woods/floor.svg",
+ "legend": {
+  "0": {
+   "kind": "floor"
+  },
+  "9": {
+   "kind": "wall",
+   "name": "forest edge (border)",
+   "file": "woods/wall_border.svg",
+   "outline": "#0f140e"
+  },
+  "1": {
+   "kind": "wall",
+   "name": "tree line",
+   "file": "woods/wall_treeline.svg",
+   "outline": "#121810"
+  },
+  "2": {
+   "kind": "wall",
+   "name": "rock wall",
+   "file": "woods/wall_rock.svg",
+   "outline": "#17181a"
+  },
+  "4": {
+   "kind": "object",
+   "name": "boulder",
+   "files": {
+    "1x1": "woods/obs_boulder_1x1.svg",
+    "2x2": "woods/obs_boulder_2x2.svg"
+   }
+  },
+  "5": {
+   "kind": "object",
+   "name": "fallen log",
+   "files": {
+    "3x1": "woods/obs_log_3x1.svg",
+    "1x3": "woods/obs_log_1x3.svg"
+   }
+  },
+  "6": {
+   "kind": "object",
+   "name": "stump",
+   "files": {
+    "1x1": "woods/obs_stump_1x1.svg"
+   }
+  },
+  "7": {
+   "kind": "object",
+   "name": "sandbags",
+   "files": {
+    "2x2": "woods/obs_sandbags_2x2.svg",
+    "3x1": "woods/obs_sandbags_3x1.svg"
+   }
+  }
+ },
+ "grid": [
+  "9999999999999999999999999999999999999999999999999999999999999999",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9000010000001100005550000000200000020000000555000011000000100009",
+  "9000111000001100000000044000000000000004400000000011000001110009",
+  "9000111000000000000000044000000000000004400000000000000001110009",
+  "9000000000000000000000000000000000000000000000000000000000000009",
+  "9000000000000000011111000011110000111100001111100000000000000009",
+  "9000000000011100111111000111111001111110001111110011100000000009",
+  "9000000000011100001110000111111001111110000111000011100000000009",
+  "9000000000001110000000000001100000011000000000000111000000000009",
+  "9000000000001110000000000000000000000000000000000111000000000009",
+  "9000000000001110000011002200000000000022001100000111000000000009",
+  "9000000000001110000111002200000000000022001110000111000000000009",
+  "9000000000001100001111000200000000000020001111000011000000000009",
+  "9000000000001100000111000000000000000000001110000011000000000009",
+  "9000000000001100000000000006000000006000000000000011000000000009",
+  "9000000000000000000000000000000220000000000000000000000000000009",
+  "9000000000000000000000000000000220000000000000000000000000000009",
+  "9000000000000000770000000000002222000000000000770000000000000009",
+  "9000000000000000770000000000002222000000000000770000000000000009",
+  "9000000000000000000000000000000220000000000000000000000000000009",
+  "9000000000000000000000000000000220000000000000000000000000000009",
+  "9000000000001100000000000000000000000000000000000011000000000009",
+  "9000000000001100000111000000000000000000001110000011000000000009",
+  "9000000000001100001111000200000000000020001111000011000000000009",
+  "9000000000001110000111002200000000000022001110000111000000000009",
+  "9000000000001110000011002200000000000022001100000111000000000009",
+  "9000000000001110000000000000000000000000000000000111000000000009",
+  "9000000000001110000000000001100000011000000000000111000000000009",
+  "9000000000011100001110000111111001111110000111000011100000000009",
+  "9000000000011100111111000111111001111110001111110011100000000009",
+  "9000000000000000011111000011110000111100001111100000000000000009",
+  "9000000000000000000000000000000000000000000000000000000000000009",
+  "9000111000000000000000044000000000000004400000000000000001110009",
+  "9000111000001100000000044000000000000004400000000011000001110009",
+  "9000010000001100005550000000200000020000000555000011000000100009",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9000000000011100000000000002200000022000000000000011100000000009",
+  "9999999999999999999999999999999999999999999999999999999999999999"
+ ],
+ "rects": [
+  {
+   "x": 0,
+   "y": 0,
+   "w": 2560,
+   "h": 40,
+   "v": 9
+  },
+  {
+   "x": 0,
+   "y": 40,
+   "w": 40,
+   "h": 1640,
+   "v": 9
+  },
+  {
+   "x": 440,
+   "y": 40,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1080,
+   "y": 40,
+   "w": 80,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 1400,
+   "y": 40,
+   "w": 80,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 2000,
+   "y": 40,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 2520,
+   "y": 40,
+   "w": 40,
+   "h": 1640,
+   "v": 9
+  },
+  {
+   "x": 200,
+   "y": 160,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 480,
+   "y": 160,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 160,
+   "w": 120,
+   "h": 40,
+   "v": 5
+  },
+  {
+   "x": 1120,
+   "y": 160,
+   "w": 40,
+   "h": 40,
+   "v": 2
+  },
+  {
+   "x": 1400,
+   "y": 160,
+   "w": 40,
+   "h": 40,
+   "v": 2
+  },
+  {
+   "x": 1720,
+   "y": 160,
+   "w": 120,
+   "h": 40,
+   "v": 5
+  },
+  {
+   "x": 2000,
+   "y": 160,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 2320,
+   "y": 160,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 160,
+   "y": 200,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 240,
+   "y": 200,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 920,
+   "y": 200,
+   "w": 80,
+   "h": 80,
+   "v": 4
+  },
+  {
+   "x": 1560,
+   "y": 200,
+   "w": 80,
+   "h": 80,
+   "v": 4
+  },
+  {
+   "x": 2280,
+   "y": 200,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 2360,
+   "y": 200,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 680,
+   "y": 320,
+   "w": 200,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1040,
+   "y": 320,
+   "w": 160,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1360,
+   "y": 320,
+   "w": 160,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1680,
+   "y": 320,
+   "w": 200,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 440,
+   "y": 360,
+   "w": 120,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 640,
+   "y": 360,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1000,
+   "y": 360,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1200,
+   "y": 360,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1320,
+   "y": 360,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1520,
+   "y": 360,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1880,
+   "y": 360,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 2000,
+   "y": 360,
+   "w": 120,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 400,
+   "w": 120,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1720,
+   "y": 400,
+   "w": 120,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 480,
+   "y": 440,
+   "w": 120,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 1080,
+   "y": 440,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1400,
+   "y": 440,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1960,
+   "y": 440,
+   "w": 120,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 800,
+   "y": 520,
+   "w": 80,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 960,
+   "y": 520,
+   "w": 80,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1520,
+   "y": 520,
+   "w": 80,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1680,
+   "y": 520,
+   "w": 80,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 760,
+   "y": 560,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1760,
+   "y": 560,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 480,
+   "y": 600,
+   "w": 80,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 600,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1000,
+   "y": 600,
+   "w": 40,
+   "h": 40,
+   "v": 2
+  },
+  {
+   "x": 1520,
+   "y": 600,
+   "w": 40,
+   "h": 40,
+   "v": 2
+  },
+  {
+   "x": 1800,
+   "y": 600,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 2000,
+   "y": 600,
+   "w": 80,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1080,
+   "y": 680,
+   "w": 40,
+   "h": 40,
+   "v": 6
+  },
+  {
+   "x": 1440,
+   "y": 680,
+   "w": 40,
+   "h": 40,
+   "v": 6
+  },
+  {
+   "x": 1240,
+   "y": 720,
+   "w": 80,
+   "h": 240,
+   "v": 2
+  },
+  {
+   "x": 640,
+   "y": 800,
+   "w": 80,
+   "h": 80,
+   "v": 7
+  },
+  {
+   "x": 1200,
+   "y": 800,
+   "w": 40,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1320,
+   "y": 800,
+   "w": 40,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1840,
+   "y": 800,
+   "w": 80,
+   "h": 80,
+   "v": 7
+  },
+  {
+   "x": 480,
+   "y": 960,
+   "w": 80,
+   "h": 360,
+   "v": 1
+  },
+  {
+   "x": 2000,
+   "y": 960,
+   "w": 80,
+   "h": 360,
+   "v": 1
+  },
+  {
+   "x": 760,
+   "y": 1000,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1680,
+   "y": 1000,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 1040,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1000,
+   "y": 1040,
+   "w": 40,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 1520,
+   "y": 1040,
+   "w": 40,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 1800,
+   "y": 1040,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 560,
+   "y": 1080,
+   "w": 40,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 960,
+   "y": 1080,
+   "w": 40,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1560,
+   "y": 1080,
+   "w": 40,
+   "h": 80,
+   "v": 2
+  },
+  {
+   "x": 1960,
+   "y": 1080,
+   "w": 40,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 800,
+   "y": 1120,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1680,
+   "y": 1120,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1080,
+   "y": 1200,
+   "w": 80,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 1400,
+   "y": 1200,
+   "w": 80,
+   "h": 160,
+   "v": 1
+  },
+  {
+   "x": 440,
+   "y": 1240,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 1240,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1000,
+   "y": 1240,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1160,
+   "y": 1240,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1320,
+   "y": 1240,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1480,
+   "y": 1240,
+   "w": 80,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1720,
+   "y": 1240,
+   "w": 120,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 2080,
+   "y": 1240,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 640,
+   "y": 1280,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 840,
+   "y": 1280,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1680,
+   "y": 1280,
+   "w": 40,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 1840,
+   "y": 1280,
+   "w": 80,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 680,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1040,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1160,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1360,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1480,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 1840,
+   "y": 1320,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 160,
+   "y": 1400,
+   "w": 120,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 920,
+   "y": 1400,
+   "w": 80,
+   "h": 80,
+   "v": 4
+  },
+  {
+   "x": 1560,
+   "y": 1400,
+   "w": 80,
+   "h": 80,
+   "v": 4
+  },
+  {
+   "x": 2280,
+   "y": 1400,
+   "w": 120,
+   "h": 80,
+   "v": 1
+  },
+  {
+   "x": 480,
+   "y": 1440,
+   "w": 80,
+   "h": 200,
+   "v": 1
+  },
+  {
+   "x": 2000,
+   "y": 1440,
+   "w": 80,
+   "h": 200,
+   "v": 1
+  },
+  {
+   "x": 200,
+   "y": 1480,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 720,
+   "y": 1480,
+   "w": 120,
+   "h": 40,
+   "v": 5
+  },
+  {
+   "x": 1120,
+   "y": 1480,
+   "w": 40,
+   "h": 160,
+   "v": 2
+  },
+  {
+   "x": 1400,
+   "y": 1480,
+   "w": 40,
+   "h": 160,
+   "v": 2
+  },
+  {
+   "x": 1720,
+   "y": 1480,
+   "w": 120,
+   "h": 40,
+   "v": 5
+  },
+  {
+   "x": 2320,
+   "y": 1480,
+   "w": 40,
+   "h": 40,
+   "v": 1
+  },
+  {
+   "x": 440,
+   "y": 1520,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 1080,
+   "y": 1520,
+   "w": 40,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 1440,
+   "y": 1520,
+   "w": 40,
+   "h": 120,
+   "v": 2
+  },
+  {
+   "x": 2080,
+   "y": 1520,
+   "w": 40,
+   "h": 120,
+   "v": 1
+  },
+  {
+   "x": 40,
+   "y": 1640,
+   "w": 2480,
+   "h": 40,
+   "v": 9
+  }
+ ],
+ "bases": [
+  {
+   "team": "atk",
+   "side": "left",
+   "file": "woods/base_red.svg",
+   "x": 50,
+   "y": 570,
+   "w": 420,
+   "h": 540
+  },
+  {
+   "team": "def",
+   "side": "right",
+   "file": "woods/base_green.svg",
+   "x": 2090,
+   "y": 570,
+   "w": 420,
+   "h": 540
+  }
+ ],
+ "zones": {
+  "A": {
+   "x": 260.0,
+   "y": 840,
+   "r": 80,
+   "file": "woods/zone_A.svg",
+   "drawX": 170.0,
+   "drawY": 750,
+   "size": 180
+  },
+  "B": {
+   "x": 2300.0,
+   "y": 840,
+   "r": 90,
+   "file": "woods/zone_B.svg",
+   "drawX": 2200.0,
+   "drawY": 740,
+   "size": 200
+  }
+ },
+ "spawns": {
+  "atk": [
+   [
+    3,
+    16
+   ],
+   [
+    3,
+    25
+   ],
+   [
+    9,
+    16
+   ],
+   [
+    9,
+    25
+   ],
+   [
+    2,
+    20
+   ]
+  ],
+  "def": [
+   [
+    55,
+    7
+   ],
+   [
+    59,
+    10
+   ],
+   [
+    55,
+    34
+   ],
+   [
+    59,
+    31
+   ],
+   [
+    60,
+    21
+   ]
+  ]
+ },
+ "decals": [
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 1075,
+   "y": 255
+  },
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 1825,
+   "y": 1175
+  },
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 625,
+   "y": 1275
+  },
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 1425,
+   "y": 925
+  },
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 485,
+   "y": 185
+  },
+  {
+   "file": "woods/decal_crater.svg",
+   "x": 2125,
+   "y": 225
+  },
+  {
+   "file": "woods/decal_puddle.svg",
+   "x": 920,
+   "y": 660
+  },
+  {
+   "file": "woods/decal_puddle.svg",
+   "x": 1580,
+   "y": 1040
+  },
+  {
+   "file": "woods/decal_puddle.svg",
+   "x": 320,
+   "y": 1380
+  },
+  {
+   "file": "woods/decal_puddle.svg",
+   "x": 2100,
+   "y": 140
+  },
+  {
+   "file": "woods/decal_scorch.svg",
+   "x": 1190,
+   "y": 470
+  },
+  {
+   "file": "woods/decal_scorch.svg",
+   "x": 1190,
+   "y": 1030
+  },
+  {
+   "file": "woods/decal_scorch.svg",
+   "x": 730,
+   "y": 790
+  },
+  {
+   "file": "woods/decal_scorch.svg",
+   "x": 1650,
+   "y": 710
+  }
+ ],
+ "overlays": [
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 959,
+   "y": 560
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1106,
+   "y": 1585
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1394,
+   "y": 1525
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1426,
+   "y": 1549
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1513,
+   "y": 547
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1114,
+   "y": 163
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 954,
+   "y": 1104
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1232,
+   "y": 906
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1198,
+   "y": 796
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1281,
+   "y": 915
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1322,
+   "y": 796
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1080,
+   "y": 123
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1512,
+   "y": 1124
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1517,
+   "y": 512
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1125,
+   "y": 121
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1392,
+   "y": 1483
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1113,
+   "y": 78
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1083,
+   "y": 1516
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1001,
+   "y": 1043
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1274,
+   "y": 875
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1556,
+   "y": 1085
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1263,
+   "y": 754
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 966,
+   "y": 513
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1321,
+   "y": 837
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 995,
+   "y": 559
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1079,
+   "y": 80
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1406,
+   "y": 46
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1278,
+   "y": 719
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1433,
+   "y": 1601
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1426,
+   "y": 102
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1553,
+   "y": 516
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1395,
+   "y": 164
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1076,
+   "y": 28
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 993,
+   "y": 1080
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1279,
+   "y": 834
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1228,
+   "y": 714
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1078,
+   "y": 1604
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1521,
+   "y": 603
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1441,
+   "y": 42
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1072,
+   "y": 1545
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 998,
+   "y": 515
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1559,
+   "y": 1117
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1231,
+   "y": 791
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1396,
+   "y": 1558
+  },
+  {
+   "file": "woods/overlay_rock_md.svg",
+   "x": 1227,
+   "y": 823
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1519,
+   "y": 1041
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1396,
+   "y": 1600
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1116,
+   "y": 1520
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1521,
+   "y": 1075
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 1114,
+   "y": 1483
+  },
+  {
+   "file": "woods/overlay_rock_sm.svg",
+   "x": 997,
+   "y": 596
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1709,
+   "y": 1233
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 542,
+   "y": 470
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 993,
+   "y": 1272
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 507,
+   "y": 385
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1466,
+   "y": 344
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1782,
+   "y": 1312
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2268,
+   "y": 230
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2505,
+   "y": 1426
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1143,
+   "y": 1226
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 355,
+   "y": 1624
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1026,
+   "y": 1265
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 464,
+   "y": 1220
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 313,
+   "y": 1630
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2514,
+   "y": 951
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 833,
+   "y": 1037
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1266,
+   "y": 1626
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 492,
+   "y": 1088
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -14,
+   "y": 792
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 2013,
+   "y": 147
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1382,
+   "y": 375
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1472,
+   "y": -16
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2505,
+   "y": 310
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1998,
+   "y": 1031
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 1016,
+   "y": 336
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 503,
+   "y": 154
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1068,
+   "y": 424
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1708,
+   "y": 996
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 466,
+   "y": 143
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2509,
+   "y": 1227
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2274,
+   "y": 1388
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 757,
+   "y": 309
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 466,
+   "y": 1140
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 187,
+   "y": 226
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1990,
+   "y": 113
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1973,
+   "y": 540
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -6,
+   "y": 1509
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 348,
+   "y": -6
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1784,
+   "y": 1260
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 435,
+   "y": 116
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1469,
+   "y": 1307
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 453,
+   "y": 1495
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -11,
+   "y": 1389
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1194,
+   "y": 382
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 664,
+   "y": 334
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 235,
+   "y": 186
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1132,
+   "y": 1259
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1975,
+   "y": 426
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 822,
+   "y": 507
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1194,
+   "y": -15
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2512,
+   "y": 72
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -8,
+   "y": 277
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 153,
+   "y": 1625
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2508,
+   "y": 994
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1025,
+   "y": 1631
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 784,
+   "y": 540
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 788,
+   "y": 1309
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 485,
+   "y": 495
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 423,
+   "y": 1547
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 514,
+   "y": 35
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 556,
+   "y": 1069
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1705,
+   "y": 629
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -11,
+   "y": 1064
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 626,
+   "y": -9
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1346,
+   "y": -14
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 706,
+   "y": 310
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1739,
+   "y": 573
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2313,
+   "y": 1462
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 903,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1744,
+   "y": 1071
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2113,
+   "y": 1629
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2022,
+   "y": 674
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1708,
+   "y": 514
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 748,
+   "y": 1071
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1335,
+   "y": 1258
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 474,
+   "y": 555
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 397,
+   "y": -13
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1865,
+   "y": 1630
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2028,
+   "y": 1144
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -5,
+   "y": 1313
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2516,
+   "y": 1154
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 828,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1988,
+   "y": 1499
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 465,
+   "y": 1585
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 788,
+   "y": 1635
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1797,
+   "y": 1627
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1672,
+   "y": 1635
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2433,
+   "y": 1634
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1307,
+   "y": 392
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 710,
+   "y": 1631
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 698,
+   "y": 1295
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2508,
+   "y": 635
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1957,
+   "y": 1109
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2511,
+   "y": 236
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1144,
+   "y": 1627
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 2001,
+   "y": 44
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2074,
+   "y": 1226
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 739,
+   "y": 578
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1027,
+   "y": 1224
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1075,
+   "y": 313
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 786,
+   "y": -5
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2512,
+   "y": 1351
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1232,
+   "y": -8
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2346,
+   "y": -8
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1425,
+   "y": 1196
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2505,
+   "y": 588
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -12,
+   "y": 466
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2034,
+   "y": 1223
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2195,
+   "y": -8
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 70,
+   "y": -13
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 492,
+   "y": 980
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 187,
+   "y": -6
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2065,
+   "y": 1515
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2034,
+   "y": 1270
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2508,
+   "y": 427
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 783,
+   "y": 1271
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1696,
+   "y": 337
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1394,
+   "y": 315
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1512,
+   "y": 1228
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1667,
+   "y": 507
+  },
+  {
+   "file": "woods/crown_lg.svg",
+   "x": 1080,
+   "y": 334
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1756,
+   "y": 352
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 429,
+   "y": 66
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 473,
+   "y": 345
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 790,
+   "y": 1233
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 457,
+   "y": 24
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 237,
+   "y": 1634
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 503,
+   "y": 1263
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1704,
+   "y": 1307
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1388,
+   "y": 1268
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 235,
+   "y": -12
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1153,
+   "y": 345
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -4,
+   "y": 1425
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 511,
+   "y": 192
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 750,
+   "y": 991
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -10,
+   "y": 1467
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1954,
+   "y": 1631
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 303,
+   "y": -13
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 116,
+   "y": 1628
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1911,
+   "y": -12
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 75,
+   "y": 1630
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2509,
+   "y": 784
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1427,
+   "y": 1233
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2311,
+   "y": 231
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -6,
+   "y": 429
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2512,
+   "y": 838
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1023,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1073,
+   "y": 1198
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 706,
+   "y": 391
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2034,
+   "y": 473
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1672,
+   "y": 597
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -6,
+   "y": 1110
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1665,
+   "y": 1075
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 394,
+   "y": 1627
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 552,
+   "y": 1196
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1466,
+   "y": 1269
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1157,
+   "y": 394
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1998,
+   "y": 504
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 2013,
+   "y": 1545
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 796,
+   "y": 986
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1389,
+   "y": 1223
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 224,
+   "y": 1425
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -16,
+   "y": 595
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1786,
+   "y": 306
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 543,
+   "y": 1627
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1745,
+   "y": 1276
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1666,
+   "y": 310
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2067,
+   "y": 22
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -13,
+   "y": 634
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1744,
+   "y": 389
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1510,
+   "y": 392
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1985,
+   "y": 588
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1339,
+   "y": 340
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2027,
+   "y": 1188
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 715,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1996,
+   "y": 954
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1943,
+   "y": 1141
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1743,
+   "y": 308
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 236,
+   "y": 231
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 467,
+   "y": 652
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2029,
+   "y": 1428
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 552,
+   "y": 432
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 741,
+   "y": 348
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2264,
+   "y": -7
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 429,
+   "y": 1228
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2032,
+   "y": 955
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -11,
+   "y": 870
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2074,
+   "y": 1594
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1868,
+   "y": 1271
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -5,
+   "y": 742
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2308,
+   "y": 157
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 832,
+   "y": 348
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 833,
+   "y": 1104
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 944,
+   "y": 1636
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2152,
+   "y": -7
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 828,
+   "y": 626
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1666,
+   "y": 1267
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 466,
+   "y": 76
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1429,
+   "y": 1315
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2513,
+   "y": 1069
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -12,
+   "y": 1554
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -8,
+   "y": 147
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2023,
+   "y": 1071
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 671,
+   "y": -4
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2473,
+   "y": -9
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -8,
+   "y": 956
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1462,
+   "y": 1226
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 583,
+   "y": 1633
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 147,
+   "y": 1392
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1988,
+   "y": 29
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2515,
+   "y": 146
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1676,
+   "y": -7
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 786,
+   "y": 1105
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1754,
+   "y": 1625
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1304,
+   "y": -6
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 548,
+   "y": 1157
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2506,
+   "y": 1590
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2510,
+   "y": 713
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2513,
+   "y": 911
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2305,
+   "y": 1633
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1738,
+   "y": 1013
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 792,
+   "y": 623
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1474,
+   "y": 307
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1745,
+   "y": 1229
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1984,
+   "y": 186
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2116,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 515,
+   "y": 1430
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2028,
+   "y": 422
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 671,
+   "y": 1630
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1944,
+   "y": 497
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 666,
+   "y": 1274
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2508,
+   "y": 470
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 471,
+   "y": 1466
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 823,
+   "y": 312
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 33,
+   "y": 1629
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1750,
+   "y": 627
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2194,
+   "y": 1627
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 194,
+   "y": 184
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 824,
+   "y": 585
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 147,
+   "y": 1433
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 465,
+   "y": 460
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 1418,
+   "y": 344
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1546,
+   "y": 1631
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1997,
+   "y": 1591
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 713,
+   "y": 1034
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2476,
+   "y": 1631
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2231,
+   "y": 1634
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1632,
+   "y": -5
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -8,
+   "y": 1194
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 707,
+   "y": 1226
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1715,
+   "y": -10
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2071,
+   "y": 1264
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2036,
+   "y": 1036
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1789,
+   "y": 396
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -12,
+   "y": 1593
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1106,
+   "y": 1308
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 467,
+   "y": 1024
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1222,
+   "y": 1636
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1874,
+   "y": -11
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 515,
+   "y": 1184
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 948,
+   "y": -6
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2513,
+   "y": 508
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 831,
+   "y": 1278
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 982,
+   "y": 1626
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 867,
+   "y": 1629
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1791,
+   "y": -12
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1507,
+   "y": 1273
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 630,
+   "y": 1633
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 437,
+   "y": 346
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1863,
+   "y": 344
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 473,
+   "y": 428
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 512,
+   "y": 586
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2024,
+   "y": 629
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1953,
+   "y": 1067
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2354,
+   "y": 1625
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1711,
+   "y": 1105
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 789,
+   "y": 1029
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -11,
+   "y": 34
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1986,
+   "y": 1198
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -15,
+   "y": 1026
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1630,
+   "y": 1634
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2035,
+   "y": 515
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -7,
+   "y": 109
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1151,
+   "y": -13
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2431,
+   "y": -14
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1993,
+   "y": 1265
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -5,
+   "y": 343
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 187,
+   "y": 1397
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2270,
+   "y": 185
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 513,
+   "y": 633
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 510,
+   "y": 107
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1823,
+   "y": 1308
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 475,
+   "y": 1430
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 467,
+   "y": 183
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1828,
+   "y": -8
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 552,
+   "y": 552
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1716,
+   "y": 1626
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": -5,
+   "y": 233
+  },
+  {
+   "file": "woods/crown_md.svg",
+   "x": 2057,
+   "y": 97
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 2389,
+   "y": -13
+  },
+  {
+   "file": "woods/crown_sm.svg",
+   "x": 1989,
+   "y": 351
+  }
+ ]
+}
