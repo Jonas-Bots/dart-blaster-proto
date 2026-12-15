@@ -34,7 +34,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v7</p>
+  <p class="sub">Top-down toy blaster prototype v7.1</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>Free-for-all against 5 bots. Tag as many as you can, don't get tagged. 5 darts, pick them back up.</p>
       <button data-mode="arena">Play</button></div>
@@ -79,8 +79,8 @@ const CFG = {
 const CLASSES={
   assault:{name:'Assault',dmg:1,mag:5,delay:0.3,q:'smoke',e:'boost',qCd:15,eCd:15,
     desc:'1 dmg, 5 darts, a shot every 0.3s. Q: smoke grenade. E: combat boost (+30% move speed for 10s).'},
-  sniper:{name:'Sniper',dmg:2,mag:3,delay:0.8,view:1.5,dartMul:2,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
-    desc:'2 dmg, 3 darts, a shot every 0.8s, +50% view range, 2x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
+  sniper:{name:'Sniper',dmg:2,mag:3,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,
+    desc:'2 dmg, 3 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, one at a time).'},
   heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
     desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
 };
@@ -807,7 +807,7 @@ function updateDarts(dt){
   for(let i=darts.length-1;i>=0;i--){
     const d=darts[i]; let gone=false;
     if(d.state==='fly'){
-      const steps=d.spd>1500?10:5;
+      const steps=Math.max(5,Math.ceil(d.spd/250));
       for(let s=0;s<steps&&!gone;s++){
         const px=d.x,py=d.y; d.x+=d.vx*dt/steps; d.y+=d.vy*dt/steps; d.travel+=d.spd*dt/steps;
         if(pointInWall(d.x,d.y)){
