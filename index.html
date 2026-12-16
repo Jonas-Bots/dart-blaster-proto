@@ -50,7 +50,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(470px,70vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v10.3</p>
+  <p class="sub">Top-down toy blaster prototype v10.4</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -126,14 +126,14 @@ const CLASSES={
     desc:'Kit: team helper. E: combat booster (throw it down, 3 HP, lasts 12s, one at a time): 360° sight for 7 tiles that sees over low cover, and allies within 3 tiles fire 25% faster and recharge Q, E and dash 50% faster.'},
 };
 const GUNS={
-  rifle:{name:'Rifle',dmg:1,mag:10,delay:0.3,acc:0.5,desc:'1 dmg, 10 darts, a shot every 0.3s, twice as accurate.'},
-  burst:{name:'Burst Rifle',dmg:1,mag:10,delay:0.6,acc:0.5,burst:2,burstGap:0.08,desc:'1 dmg, 10 darts, 2-dart bursts every 0.6s (same damage per second as the rifle), twice as accurate.'},
-  sniper:{name:'Sniper Rifle',dmg:2,mag:5,delay:0.8,dartMul:4,desc:'2 dmg, 5 darts, a shot every 0.8s, 4x dart speed, +50% range.'},
-  dmr:{name:'DMR',dmg:1,mag:8,delay:0.5,dartMul:4,desc:'1 dmg, 8 darts, a shot every 0.5s (60% faster), 4x dart speed, +50% range.'},
-  minigun:{name:'Minigun',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1.5,desc:'1 dmg, 20 darts, spins up from a shot every 0.8s to every 0.1s over 1.5s of firing, and winds back down at the same pace when you stop (or run dry).'},
-  hshotgun:{name:'Heavy Shotgun',dmg:1,mag:20,delay:0.7,pellets:5,pelletSpread:15,desc:'5 pellets in a 15° spread, 1 dmg each, 20 darts, a blast every 0.7s.'},
+  rifle:{name:'Rifle',dmg:1,mag:10,delay:0.17,acc:0.5,desc:'1 dmg, 10 darts, a shot every 0.17s, twice as accurate.'},
+  burst:{name:'Burst Rifle',dmg:1,mag:10,delay:0.437,acc:0.5,burst:2,burstGap:0.08,desc:'1 dmg, 10 darts, 2-dart bursts every 0.44s, twice as accurate.'},
+  sniper:{name:'Sniper Rifle',dmg:2,mag:5,delay:1.6,dartMul:4,desc:'2 dmg, 5 darts, a shot every 1.6s, 4x dart speed, +50% range.'},
+  dmr:{name:'DMR',dmg:1,mag:8,delay:0.47,dartMul:4,desc:'1 dmg, 8 darts, a shot every 0.47s, 4x dart speed, +50% range.'},
+  minigun:{name:'Minigun',dmg:1,mag:20,delay:0.406,rampTo:0.0508,rampTime:1.5,desc:'1 dmg, 20 darts, spins up from a shot every 0.41s to every 0.05s over 1.5s of firing, and winds back down at the same pace when you stop (or run dry).'},
+  hshotgun:{name:'Heavy Shotgun',dmg:1,mag:20,delay:0.813,pellets:5,pelletSpread:15,desc:'5 pellets in a 15° spread, 1 dmg each, 20 darts, a blast every 0.81s.'},
   shotgun:{name:'Shotgun',dmg:1,mag:12,delay:0.5,pellets:3,pelletSpread:10,desc:'3 pellets in a 10° spread, 1 dmg each, 12 darts, a blast every 0.5s (still fires with 1-2 left).'},
-  smg:{name:'SMG',dmg:1,mag:12,delay:0.1,acc:2.2,desc:'1 dmg, 12 darts, a shot every 0.1s, wide spread.'},
+  smg:{name:'SMG',dmg:1,mag:12,delay:0.109,acc:2.2,desc:'1 dmg, 12 darts, a shot every 0.11s, wide spread.'},
 };
 const QS={
   smoke:{name:'Smoke Grenade',cd:10,desc:'pops 0.5s after landing, 1 dmg to enemies in the cloud, blocks sight for 5s.'},
