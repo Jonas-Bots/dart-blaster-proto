@@ -50,7 +50,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(470px,70vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v10.2</p>
+  <p class="sub">Top-down toy blaster prototype v10.3</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -138,7 +138,7 @@ const GUNS={
 const QS={
   smoke:{name:'Smoke Grenade',cd:10,desc:'pops 0.5s after landing, 1 dmg to enemies in the cloud, blocks sight for 5s.'},
   infammo:{name:'Infinite Ammo',cd:15,desc:'infinite darts for 3s (those darts vanish on landing).'},
-  quickdraw:{name:'Quick Draw',cd:15,desc:'5 free darts in 0.3s across a 45° spread.'},
+  quickdraw:{name:'Quick Draw',cd:15,desc:'5 free 1-damage darts in 0.3s across a 45° spread.'},
   care:{name:'Care Package',cd:10,desc:'refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s.'},
 };
 function gunOf(s){ return (mode!=='hns' && GUNS[s.gun]) || {}; }
@@ -713,7 +713,7 @@ function muzzleOK(s,sx,sy){
 function quickDrawShot(s){
   const a=s.face+rand(-1,1)*(22.5*Math.PI/180);
   const [sx,sy]=muzzlePos(s);
-  if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true,true);
+  if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true,true).dmg=1;
   for(let i=0;i<3;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#ffd166',r:2});
   s.recoil=1; emit(s,'shot',s.x,s.y);
 }
