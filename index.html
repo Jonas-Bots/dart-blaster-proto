@@ -50,7 +50,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(470px,70vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v10.0</p>
+  <p class="sub">Top-down toy blaster prototype v10.1</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -106,7 +106,7 @@ const CFG = {
   coneAngle: 90*Math.PI/180, coneLenHip: 470, coneLenAim: 780,
   camMargin: 70, camLag: 36,
   dashSpeed: 1050, dashTime: 0.2, dashCd: 3,
-  smokeCd: 30, smokeThrow: 540, smokeR: 135, smokeLife: 5, smokeFuse: 0.5,
+  smokeCd: 30, smokeSee: 80, smokeThrow: 540, smokeR: 135, smokeLife: 5, smokeFuse: 0.5,
   careLife: 10, careR: 26,
   boosterHp: 3, boosterLife: 12, boosterView: 280, boosterR: 120, boosterFire: 1.25, boosterCd: 1.5,
   turretHp: 3, turretLife: 15, turretRange: 300, turretDelay: 0.55, trapLife: 20, trapR: 30, rootTime: 1.5, lobRange: 520, lobSplash: 60,
@@ -471,7 +471,7 @@ function wallLOS(ax,ay,bx,by,tallOnly){ const dx=bx-ax, dy=by-ay, d=Math.hypot(d
 function segCircle(ax,ay,bx,by,cx,cy,r){ const dx=bx-ax,dy=by-ay,l2=dx*dx+dy*dy; let t=l2?((cx-ax)*dx+(cy-ay)*dy)/l2:0; t=clamp(t,0,1); return dist2(ax+dx*t,ay+dy*t,cx,cy)<r*r; }
 function lineOfSight(ax,ay,bx,by,tallOnly){
   if(!wallLOS(ax,ay,bx,by,tallOnly)) return false;
-  for(const s of smokes) if(s.r>30 && segCircle(ax,ay,bx,by,s.x,s.y,s.r*0.75)) return false;
+  if(dist2(ax,ay,bx,by)>CFG.smokeSee*CFG.smokeSee) for(const s of smokes) if(s.r>30 && segCircle(ax,ay,bx,by,s.x,s.y,s.r*0.75)) return false; // smoke never hides anyone within 2 tiles
   return true;
 }
 function castFull(ox,oy,ang,maxD,useSmoke,tallOnly){
@@ -480,8 +480,8 @@ function castFull(ox,oy,ang,maxD,useSmoke,tallOnly){
   if(useSmoke) for(const s of smokes){
     const r=s.r*0.8; if(r<20) continue;
     const fx=ox-s.x, fy=oy-s.y, b=fx*dx+fy*dy, c=fx*fx+fy*fy-r*r;
-    if(c<0){ if(55<best) best=55; continue; } // inside the cloud: see only a little
-    const disc=b*b-c; if(disc<0) continue; const t=-b-Math.sqrt(disc); if(t>0 && t+r*0.45<best) best=t+r*0.45;
+    if(c<0){ if(CFG.smokeSee<best) best=CFG.smokeSee; continue; } // inside the cloud: see 2 tiles around you
+    const disc=b*b-c; if(disc<0) continue; const t=-b-Math.sqrt(disc); if(t>0){ const sd=Math.max(CFG.smokeSee,t+r*0.45); if(sd<best) best=sd; }
   }
   return best;
 }
@@ -903,7 +903,7 @@ function canSee(b,t){
   if(t.dead) return false;
   const d2=dist2(b.x,b.y,t.x,t.y), len=b.coneLen*0.95*(b.sk?b.sk.sight:1);
   // lit areas: anyone standing in a light is visible from any direction (still needs a clear line)
-  if(d2<(len*1.25)**2 && isLit(t.x,t.y) && !inSmokeAt(t.x,t.y) && wallLOS(b.x,b.y,t.x,t.y)) return true;
+  if(d2<(len*1.25)**2 && isLit(t.x,t.y) && (d2<=CFG.smokeSee**2 || !inSmokeAt(t.x,t.y)) && wallLOS(b.x,b.y,t.x,t.y)) return true;
   if(d2>len*len) return d2<55*55 && wallLOS(b.x,b.y,t.x,t.y);
   if(Math.abs(angDiff(b.face,Math.atan2(t.y-b.y,t.x-b.x)))>CFG.coneAngle/2) return false;
   return lineOfSight(b.x,b.y,t.x,t.y);
