@@ -48,7 +48,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9.4</p>
+  <p class="sub">Top-down toy blaster prototype v9.5</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -60,7 +60,6 @@
   <div class="classes"><span class="clab">Your kit (Arena &amp; Extraction)</span>
     <button class="cls kb on" data-cls="assault">Assault</button><button class="cls kb" data-cls="sniper">Sniper</button><button class="cls kb" data-cls="heavy">Heavy</button><button class="cls kb" data-cls="support">Support</button>
     <div style="margin-top:10px"><span class="clab">Gun</span><span id="gunRow"></span></div>
-    <div style="margin-top:10px"><span class="clab">Q ability</span><button class="cls qb" data-q="smoke">Smoke</button><button class="cls qb" data-q="impact">Impact</button><button class="cls qb" data-q="quickdraw">Quick Draw</button><button class="cls qb" data-q="care">Care Pkg</button></div>
     <p id="clsDesc"></p></div>
   <div class="classes"><span class="clab">Map</span>
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
@@ -112,7 +111,7 @@ const CLASSES={
     desc:'Kit: +2 HP per tag. E: combat boost (+30% move speed for 10s).'},
   sniper:{name:'Sniper',view:1.5,e:'scanner',eCd:15,maxScanners:2,guns:['sniper','dmr'],defQ:'quickdraw',
     desc:'Kit: +50% view range. E: throw a scanner (360° sight, half range, 3 HP, two down at once, they stay after you die).'},
-  heavy:{name:'Heavy',e:'shield',eCd:15,guns:['minigun','hshotgun'],defQ:'impact',
+  heavy:{name:'Heavy',e:'shield',eCd:15,guns:['minigun','hshotgun'],defQ:'infammo',
     desc:'Kit: big blasters. E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
   support:{name:'Support',e:'barrier',eCd:15,guns:['shotgun','smg'],defQ:'care',
     desc:'Kit: team helper. E: barrier bubble (walk through it, darts cannot pass, 3 HP, lights up the area around it).'},
@@ -129,12 +128,12 @@ const GUNS={
 };
 const QS={
   smoke:{name:'Smoke Grenade',cd:10,desc:'pops 0.5s after landing, 1 dmg to enemies in the cloud, blocks sight for 5s.'},
-  impact:{name:'Impact Grenade',cd:15,desc:'shows rings at 1, 3 and 5 tiles, beeps 3 times (0.5s apart), then explodes: 3 dmg in the inner ring, 2 in the middle, 1 in the outer.'},
+  infammo:{name:'Infinite Ammo',cd:15,desc:'infinite darts for 3s (those darts vanish on landing).'},
   quickdraw:{name:'Quick Draw',cd:15,desc:'5 free darts in 0.3s across a 45° spread.'},
   care:{name:'Care Package',cd:10,desc:'refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s.'},
 };
 function gunOf(s){ return (mode!=='hns' && GUNS[s.gun]) || {}; }
-const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',impact:'IMPACT',shield:'SHIELD',care:'CARE PKG',barrier:'BARRIER'};
+const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLASH',quickdraw:'QUICK DRAW',infammo:'INF AMMO',shield:'SHIELD',care:'CARE PKG',barrier:'BARRIER'};
 const TIERS={ rookie:{name:'Rookie',stars:1,react:.6,err:.09,turn:5,dodge:.15,sight:.8,abil:.5},
               regular:{name:'Regular',stars:2,react:.35,err:.035,turn:8,dodge:.45,sight:.95,abil:1},
               veteran:{name:'Veteran',stars:3,react:.17,err:.01,turn:11.5,dodge:.8,sight:1.05,abil:1.7} };
@@ -427,8 +426,6 @@ function sfx(type,vol,pan){
   else if(type==='hit'){ tone(0.15,600,250,0.5,'square'); }
   else if(type==='smoke'){ noise(0.9,600,0.4,0.6); }
   else if(type==='pickup'){ tone(0.08,700,1100,0.3,'triangle'); }
-  else if(type==='beep'){ tone(0.1,1750,1700,0.4,'square'); }
-  else if(type==='boom'){ noise(0.6,250,0.5,1.2); tone(0.35,140,40,0.9); }
   else if(type==='empty'){ tone(0.04,300,250,0.25,'square'); }
 }
 
@@ -448,19 +445,19 @@ function makeEnt(x,y,team,opts={}){
     task:'roam',hideSpot:null,frozen:false,
     cls:'assault',gun:null,q:'smoke',burstLeft:0,burstT:0,dmg:1,qCd:rand(0,8),eCd:rand(0,8),boostT:0,shieldT:0,shieldBreak:0,flashT:0,scanPulses:0,scanT:0,rampT:0,infT:0,qdShots:0,trigT:0,sk:TIERS.regular},opts);
 }
-function applyClass(e,k,gun,q){ const c=CLASSES[k]; gun=gun||c.guns[Math.random()<.5?0:1]; const g=GUNS[gun]; e.cls=k; e.gun=gun; e.q=q||c.defQ; e.dmg=g.dmg; e.mag=g.mag; e.ammo=g.mag; e.fireDelay=g.delay; e.coneMul=c.view||1; e.dartMul=g.dartMul||1; return e; }
+function applyClass(e,k,gun,q){ const c=CLASSES[k]; gun=gun||c.guns[Math.random()<.5?0:1]; const g=GUNS[gun]; e.cls=k; e.gun=gun; e.q=c.defQ; e.dmg=g.dmg; e.mag=g.mag; e.ammo=g.mag; e.fireDelay=g.delay; e.coneMul=c.view||1; e.dartMul=g.dartMul||1; return e; }
 function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
 function tierMix(n){ const base=shuffle(['rookie','regular','veteran']); const out=[]; for(let i=0;i<n;i++) out.push(TIERS[base[i%3]]); return shuffle(out); }
 function classMix(n){ const base=shuffle(['assault','sniper','heavy','support']); const out=[]; for(let i=0;i<n;i++) out.push(base[i%4]); return shuffle(out); }
-let playerClass='assault', playerGun='rifle', playerQ='smoke'; let pings=[], scanners=[], flashes=[], cares=[], barriers=[], booms=[]; const IMPACT_R=[40,120,200];
+let playerClass='assault', playerGun='rifle', playerQ='smoke'; let pings=[], scanners=[], flashes=[], cares=[], barriers=[];
 function startGame(m,r){
   mode=m; role=r||'atk'; if(curMap!==selMap) loadMap(selMap); drawFloor(mode);
-  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[]; cares=[]; barriers=[]; booms=[];
+  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[]; cares=[]; barriers=[];
   game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''};
   if(mode==='arena'){
     game.limit=180; game.tags={1:0,2:0}; game.tagGoal=30;
     const sp=sideOpen(1); player=makeEnt(sp.x,sp.y,1,{isPlayer:true,color:TEAMCOL.me,name:'You',face:0}); ents.push(player);
-    applyClass(player,playerClass,playerGun,playerQ); const tm=tierMix(9), cm=classMix(9);
+    applyClass(player,playerClass,playerGun); const tm=tierMix(9), cm=classMix(9);
     for(let i=0;i<9;i++){ const team=i<4?1:2, p=sideOpen(team);
       ents.push(applyClass(makeEnt(p.x,p.y,team,{name:NAMES[i%NAMES.length],sk:tm[i],color:team===1?TEAMCOL.ally:TEAMCOL.foe,face:team===1?0:Math.PI}),cm[i])); }
     scatterDarts(30);
@@ -475,7 +472,7 @@ function startGame(m,r){
     player=ents.find(e=>e.isPlayer);
     for(const t of [1,2]){ const bots=ents.filter(e=>e.team===t&&!e.isPlayer), tm=tierMix(bots.length), cm=classMix(bots.length);
       bots.forEach((b,i)=>{ b.sk=tm[i]; applyClass(b,cm[i]); }); }
-    applyClass(player,playerClass,playerGun,playerQ);
+    applyClass(player,playerClass,playerGun);
     artifact={x:zone.A.x,y:zone.A.y,carrier:null,home:true,dropT:0};
     scatterDarts(16);
   } else { // hide & seek
@@ -529,14 +526,12 @@ function saveLoadout(){ try{ localStorage.setItem('dartblaster.loadout',JSON.str
 function loadoutDesc(){ const C=CLASSES[playerClass], G=GUNS[playerGun], Q=QS[playerQ];
   const el=document.getElementById('clsDesc'); el.innerHTML=''; for(const [h,t] of [[G.name,G.desc],[Q.name+' (Q)',Q.desc],[C.name,C.desc]]){ const d=document.createElement('div'); const b=document.createElement('b'); b.textContent=h+': '; d.append(b,t); el.append(d); } }
 function setGun(g){ playerGun=g; document.querySelectorAll('.gunb').forEach(b=>b.classList.toggle('on',b.dataset.gun===g)); loadoutDesc(); saveLoadout(); }
-function setQ(q){ playerQ=q; document.querySelectorAll('.qb').forEach(b=>b.classList.toggle('on',b.dataset.q===q)); loadoutDesc(); saveLoadout(); }
-function setCls(k,gun){ playerClass=k; document.querySelectorAll('.kb').forEach(b=>b.classList.toggle('on',b.dataset.cls===k));
+function setCls(k,gun){ playerClass=k; playerQ=CLASSES[k].defQ; document.querySelectorAll('.kb').forEach(b=>b.classList.toggle('on',b.dataset.cls===k));
   const row=document.getElementById('gunRow'); row.innerHTML=''; for(const g of CLASSES[k].guns){ const b=document.createElement('button'); b.className='cls gunb'; b.dataset.gun=g; b.textContent=GUNS[g].name; b.onclick=()=>setGun(g); row.append(b); }
   setGun(CLASSES[k].guns.includes(gun)?gun:CLASSES[k].guns[0]); }
 document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>setCls(b.dataset.cls));
-document.querySelectorAll('.qb').forEach(b=>b.onclick=()=>setQ(b.dataset.q));
 { let L={}; try{ L=JSON.parse(localStorage.getItem('dartblaster.loadout')||'{}')||{}; }catch(e){}
-  playerQ=QS[L.q]?L.q:'smoke'; setCls(CLASSES[L.c]?L.c:'assault',L.g); setQ(playerQ); }
+  setCls(CLASSES[L.c]?L.c:'assault',L.g); }
 function setMap(k){ selMap=k; document.querySelectorAll('.mapb[data-map]').forEach(b=>b.classList.toggle('on',b.dataset.map===k)); }
 document.querySelectorAll('.mapb').forEach(b=>b.onclick=()=>setMap(b.dataset.map));
 document.getElementById('again').onclick=()=>startGame(mode,role);
@@ -544,15 +539,6 @@ document.getElementById('toMenu').onclick=()=>{ if(ED.testing) openEditor(true);
 function showMenu(){ state='menu'; document.getElementById('over').style.display='none'; document.getElementById('menu').style.display='flex'; }
 function dirFromKeys(){ let x=0,y=0; if(keys.w)y--; if(keys.s)y++; if(keys.a)x--; if(keys.d)x++; return {x,y}; }
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.zoom+cam.x, y:(sy-H/2)/cam.zoom+cam.y}; }
-
-// impact grenade warning rings (drawn above the darkness so everyone sees the danger zone)
-function drawImpactRings(yctx){
-  for(const g of grenades) if(g.type==='impact' && g.fuse!==undefined){ const fl=(g.flashT||0)>0;
-    IMPACT_R.forEach((R,j)=>{ yctx.fillStyle=fl?'rgba(255,71,87,.16)':'rgba(255,71,87,.05)'; yctx.beginPath(); yctx.arc(g.x,g.y,R,0,7); yctx.fill();
-      yctx.strokeStyle=fl?'#ff4757':'rgba(255,90,90,.75)'; yctx.lineWidth=fl?4:2.5; yctx.setLineDash(j===2?[14,10]:[]); yctx.beginPath(); yctx.arc(g.x,g.y,R,0,7); yctx.stroke();
-      yctx.setLineDash([]); yctx.fillStyle='#fff'; yctx.font='bold 13px system-ui'; yctx.textAlign='center'; yctx.fillText(String(3-j),g.x,g.y-R+(j?16:-6)); });
-    if(fl){ yctx.fillStyle='#fff'; yctx.beginPath(); yctx.arc(g.x,g.y,11,0,7); yctx.fill(); } }
-}
 
 // ======================= SOUND EVENTS =======================
 function emit(src,type,x,y){
@@ -621,7 +607,6 @@ function useAbility(s,slot,target){
   const C=CLASSES[s.cls], kind=slot==='q'?s.q:C.e, cdKey=slot+'Cd'; if(s[cdKey]>0||!kind) return false;
   if(kind==='smoke') throwGrenade(s,target||{x:s.x,y:s.y},'smoke');
   else if(kind==='flash') throwGrenade(s,target,'flash');
-  else if(kind==='impact') throwGrenade(s,target||{x:s.x+Math.cos(s.face)*300,y:s.y+Math.sin(s.face)*300},'impact');
   else if(kind==='quickdraw'){ s.qdShots=5; s.qdT=0; }
   else if(kind==='infammo'){ s.infT=3; if(s.isPlayer) popups.push({x:s.x,y:s.y-30,t:.9,txt:'INFINITE AMMO!',c:'#ffd166'}); }
   else if(kind==='boost'){ s.boostT=CFG.boostTime; if(s.isPlayer) popups.push({x:s.x,y:s.y-30,t:.9,txt:'BOOST!',c:'#4cc9f0'}); }
@@ -809,7 +794,7 @@ function botCombatAbilities(b,foe,d,dt){
   const r=dt*b.sk.abil;
   if(b.qCd<=0){
     if(b.q==='smoke'){ if(b.hp===1 && Math.random()<r*1.5) useAbility(b,'q',{x:b.x,y:b.y}); }
-    else if(b.q==='impact'){ if(d>110 && d<CFG.smokeThrow && Math.random()<r*1.5) useAbility(b,'q',{x:foe.x+rand(-30,30),y:foe.y+rand(-30,30)}); }
+    else if(b.q==='infammo'){ if(d<520 && (b.ammo<=4 || b.hp<b.maxHp) && Math.random()<r*2) useAbility(b,'q'); }
     else if(b.q==='quickdraw'){ if(d<380 && Math.abs(angDiff(b.face,Math.atan2(foe.y-b.y,foe.x-b.x)))<0.25 && Math.random()<r*2) useAbility(b,'q'); }
     else if(b.q==='care'){ if((b.ammo<=3 || b.hp<b.maxHp) && Math.random()<r*1.5) useAbility(b,'q',{x:b.x-Math.cos(b.face)*40,y:b.y-Math.sin(b.face)*40}); }
   }
@@ -891,15 +876,6 @@ function update(dt){
     g.x=g.sx+(g.tx-g.sx)*k; g.y=g.sy+(g.ty-g.sy)*k; g.h=Math.sin(k*Math.PI)*45;
     if(k>=1 && g.type==='flash'){ doFlash(g.x,g.y); grenades.splice(i,1); continue; }
     if(k>=1 && g.type==='care'){ grenades.splice(i,1); cares.push({x:g.x,y:g.y,team:g.owner.team,t:0}); emit(g.owner,'clack',g.x,g.y); continue; }
-    if(k>=1 && g.type==='impact'){ if(g.fuse===undefined){ g.fuse=0; g.beeps=0; }
-      g.fuse+=dt; while(g.beeps<3 && g.fuse>=g.beeps*0.5){ g.beeps++; g.flashT=0.18; emit(g.owner,'clack',g.x,g.y); if(player&&dist2(g.x,g.y,player.x,player.y)<1400*1400) sfx('beep',0.5*(1-Math.min(1,Math.hypot(g.x-player.x,g.y-player.y)/1400))+0.1,(g.x-player.x)/500); }
-      g.flashT=Math.max(0,(g.flashT||0)-dt); if(g.fuse<1.5) continue;
-      const o=g.owner; for(const e of ents){ if(e.dead||!o||!isFoe(e,o)) continue; const d=Math.hypot(e.x-g.x,e.y-g.y)-CFG.playerR*0.5;
-        if(d<=IMPACT_R[2] && wallLOS(g.x,g.y,e.x,e.y)){ const dm=d<=IMPACT_R[0]?3:d<=IMPACT_R[1]?2:1; hit(e,o,dm); } }
-      for(const b of barriers){ if(o&&isFoe(o,b)&&Math.hypot(b.x-g.x,b.y-g.y)<=IMPACT_R[2]+b.r) b.hitT=.2; }
-      for(let q=0;q<40;q++){ const a=rand(0,7), sp=rand(80,520); particles.push({x:g.x,y:g.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:rand(.25,.55),c:q%3?'#ffb21e':'#ff4757',r:rand(3,6)}); }
-      booms.push({x:g.x,y:g.y,t:0}); emit(o,'shot',g.x,g.y); if(player) sfx('boom',Math.max(0.15,1-Math.hypot(g.x-player.x,g.y-player.y)/1600),(g.x-player.x)/500);
-      grenades.splice(i,1); continue; }
     if(k>=1 && g.type==='smoke'){ g.fuse=(g.fuse===undefined?CFG.smokeFuse:g.fuse)-dt; if(g.fuse>0) continue;
       const o=g.owner; for(const e of ents){ if(e.dead||!o||!isFoe(e,o)) continue; if(dist2(e.x,e.y,g.x,g.y)<CFG.smokeR**2 && wallLOS(g.x,g.y,e.x,e.y)) hit(e,o,1); }
       for(let q=0;q<16;q++) particles.push({x:g.x,y:g.y,vx:rand(-260,260),vy:rand(-260,260),t:.35,c:'#ffd166',r:3}); }
@@ -909,7 +885,6 @@ function update(dt){
       scanners.push({x:g.x,y:g.y,hp:CFG.scannerHp,team:o.team,owner:o,t:0}); emit(o,'clack',g.x,g.y); continue; }
     if(k>=1){ smokes.push({x:g.x,y:g.y,r:10,t:0,alpha:1,puffs:Array.from({length:18},()=>({a:rand(0,7),d:rand(0,.85),s:rand(.35,.7),w:rand(-.25,.25),ph:rand(0,7)}))});
       emit(null,'smoke',g.x,g.y); grenades.splice(i,1); } }
-  for(let i=booms.length-1;i>=0;i--){ booms[i].t+=dt; if(booms[i].t>0.45) booms.splice(i,1); }
   for(let i=smokes.length-1;i>=0;i--){ const s=smokes[i]; s.t+=dt; const grow=1-Math.exp(-s.t*4), fade=s.t>CFG.smokeLife-2?Math.max(0,(CFG.smokeLife-s.t)/2):1;
     s.r=CFG.smokeR*grow*(0.55+0.45*fade); s.alpha=fade; if(s.t>=CFG.smokeLife) smokes.splice(i,1); }
   for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=.9; p.vy*=.9; if(p.t<=0) particles.splice(i,1); }
@@ -1137,7 +1112,6 @@ function render(){
   for(const c of cares) if(c.team!==p.team) drawCare(yctx,c);
   for(const b of barriers) if(b.team!==p.team) drawBarrier(yctx,b);
   for(const d of darts) drawDart(yctx,d.x,d.y,d.z,d.a,d.state==='fly');
-  for(const b of booms){ const k=b.t/0.45; yctx.fillStyle=`rgba(255,200,80,${0.55*(1-k)})`; yctx.beginPath(); yctx.arc(b.x,b.y,IMPACT_R[2]*(0.3+0.7*k),0,7); yctx.fill(); }
   for(const g of grenades){ yctx.fillStyle='rgba(0,0,0,.25)'; yctx.beginPath(); yctx.arc(g.x,g.y,6,0,7); yctx.fill(); if(ART.grenade){ yctx.save(); yctx.translate(g.x,g.y-g.h); yctx.rotate((g.spin=(g.spin||0)+0.25)); yctx.drawImage(ART.grenade,-9,-9,18,18); yctx.restore(); } else { yctx.fillStyle='#636e72'; yctx.beginPath(); yctx.arc(g.x,g.y-g.h,7,0,7); yctx.fill(); } }
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)>70*70) drawPopup(yctx,pu);
   yctx.setTransform(1,0,0,1,0,0); yctx.globalCompositeOperation='destination-in'; yctx.drawImage(blurC,0,0,fullW,fullH); yctx.globalCompositeOperation='source-over';
@@ -1147,7 +1121,6 @@ function render(){
   dctx.fillStyle=`rgba(6,6,18,${blind?0.97:CFG.darkness})`; dctx.fillRect(0,0,fullW,fullH);
   dctx.globalCompositeOperation='destination-out'; dctx.drawImage(blurC,0,0,fullW,fullH); dctx.globalCompositeOperation='source-over';
   ctx.drawImage(dark,0,0);
-  if(grenades.some(g=>g.type==='impact'&&g.fuse!==undefined)){ ctx.save(); camXf(ctx,DPR); drawImpactRings(ctx); ctx.restore(); }
   // --- smoke layer: visible as grey clouds wherever walls don't block the cone
   yctx.clearRect(0,0,fullW,fullH); camXf(yctx,DPR);
   for(const s of smokes) drawSmoke(yctx,s);
