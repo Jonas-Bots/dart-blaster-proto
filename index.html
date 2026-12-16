@@ -48,7 +48,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9.5</p>
+  <p class="sub">Top-down toy blaster prototype v9.6</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -124,7 +124,7 @@ const GUNS={
   minigun:{name:'Minigun',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1.5,desc:'1 dmg, 20 darts, spins up from a shot every 0.8s to every 0.1s over 1.5s of firing, and winds back down at the same pace when you stop (or run dry).'},
   hshotgun:{name:'Heavy Shotgun',dmg:1,mag:20,delay:0.7,pellets:5,pelletSpread:15,desc:'5 pellets in a 15° spread, 1 dmg each, 20 darts, a blast every 0.7s.'},
   shotgun:{name:'Shotgun',dmg:1,mag:12,delay:0.5,pellets:3,pelletSpread:10,desc:'3 pellets in a 10° spread, 1 dmg each, 12 darts, a blast every 0.5s (still fires with 1-2 left).'},
-  smg:{name:'SMG',dmg:1,mag:12,delay:0.3,acc:2.2,desc:'1 dmg, 12 darts, a shot every 0.3s, wide spread.'},
+  smg:{name:'SMG',dmg:1,mag:12,delay:0.1,acc:2.2,desc:'1 dmg, 12 darts, a shot every 0.1s, wide spread.'},
 };
 const QS={
   smoke:{name:'Smoke Grenade',cd:10,desc:'pops 0.5s after landing, 1 dmg to enemies in the cloud, blocks sight for 5s.'},
