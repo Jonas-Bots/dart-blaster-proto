@@ -48,7 +48,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9.2</p>
+  <p class="sub">Top-down toy blaster prototype v9.3</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -107,11 +107,11 @@ const CFG = {
 };
 const CLASSES={
   assault:{name:'Assault',dmg:1,mag:10,delay:0.3,acc:0.5,q:'smoke',e:'boost',qCd:10,eCd:15,
-    desc:'1 dmg, 10 darts, a shot every 0.3s, twice as accurate. Q: smoke grenade (pops 0.5s after landing, 1 dmg to enemies in the cloud, lasts 5s). E: combat boost (+30% move speed for 10s).'},
+    desc:'1 dmg, 10 darts, a shot every 0.3s, twice as accurate, +2 HP per tag. Q: smoke grenade (pops 0.5s after landing, 1 dmg to enemies in the cloud, lasts 5s). E: combat boost (+30% move speed for 10s).'},
   sniper:{name:'Sniper',dmg:2,mag:5,delay:0.8,view:1.5,dartMul:4,q:'quickdraw',e:'scanner',qCd:15,eCd:15,maxScanners:2,
     desc:'2 dmg, 5 darts, a shot every 0.8s, +50% view range, 4x dart speed. Q: quick draw (5 free darts in 0.3s across a 45° spread). E: throw a scanner (360° sight, half range, 3 HP, two down at once, they stay after you die).'},
-  heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1,q:'infammo',e:'shield',qCd:15,eCd:15,
-    desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1s of holding. Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
+  heavy:{name:'Heavy',dmg:1,mag:20,delay:0.8,rampTo:0.1,rampTime:1.5,q:'infammo',e:'shield',qCd:15,eCd:15,
+    desc:'1 dmg, 20 darts, fire rate spins up smoothly from a shot every 0.8s to every 0.1s over 1.5s of firing, and winds back down at the same pace whenever you stop (including when you are out of darts). Q: infinite ammo for 3s (those darts vanish on landing). E: combat shield (5s, -30% speed, pops 0.5s after the first hit).'},
   support:{name:'Support',dmg:1,mag:12,delay:0.5,pellets:3,pelletSpread:10,q:'care',e:'barrier',qCd:10,eCd:15,
     desc:'Shotgun: 3 pellets in a 10° spread, 1 dmg each, 12 darts, a shot every 0.5s (still fires with 1-2 left). Q: throw a care package (refills darts and +1 HP for you or a teammate, can overheal to 4, lasts 10s). E: barrier bubble (walk through it, darts cannot pass, 3 HP, lights up the area around it).'},
 };
@@ -550,11 +550,11 @@ function quickDrawShot(s){
   s.recoil=1; emit(s,'shot',s.x,s.y);
 }
 function shoot(s){
-  s.trigT=0.12;
+  s.trigT=(s.ammo>0||s.infT>0)?0.12:0; // empty trigger doesn't keep the heavy spun up
   if(s.dead||s.frozen||s.fireT>0||s.dashT>0) return;
   const inf = s.infT>0;
   const C=CLASSES[s.cls]||{};
-  if(s.ammo<=0 && !inf){ if(s.isPlayer&&mouse.lPressed){ sfx('empty',0.4,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'empty!',c:'#ff6b6b'}); } s.fireT=0.25; return; }
+  if(s.ammo<=0 && !inf){ s.trigT=0; if(s.isPlayer&&mouse.lPressed){ sfx('empty',0.4,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'empty!',c:'#ff6b6b'}); } s.fireT=0.25; return; }
   const n = (C.pellets && mode!=='hns') ? (inf?C.pellets:Math.min(C.pellets,s.ammo)) : 1;
   if(!inf) s.ammo-=n;
   s.fireT = s.fireDelay;
@@ -624,7 +624,7 @@ function hit(s,by,dmg=1){
   s.hp-=dmg; s.hitFlash=.25; s.invuln=CFG.hitInvuln; sfx('hit',s.isPlayer||by===player?0.6:0.2,0);
   popups.push({x:s.x,y:s.y-24,t:.8,txt:'-'+dmg,c:'#ff4d4d'});
   if(s.hp>0) return true;
-  if(by && by!==s && !by.dead && by.hp<by.maxHp){ by.hp++; popups.push({x:by.x,y:by.y-40,t:1,txt:'+1 HP',c:'#7bed9f'}); }
+  if(by && by!==s && !by.dead && by.hp<by.maxHp){ const g=Math.min(by.maxHp-by.hp,(by.cls==='assault'&&mode!=='hns')?2:1); by.hp+=g; popups.push({x:by.x,y:by.y-40,t:1,txt:'+'+g+' HP',c:'#7bed9f'}); }
   s.lives--;
   if(mode==='hns' && s.team===1 && s.lives>0){ // seeker loses a life but keeps going
     s.hp=s.maxHp; s.invuln=1.5; popups.push({x:s.x,y:s.y-44,t:1.2,txt:`${s.lives} lives left`,c:'#ffd32a'}); return;
@@ -658,7 +658,7 @@ function moveEnt(s,mx,my,dt){
   s.infT=Math.max(0,s.infT-dt); s.dashCd=Math.max(0,s.dashCd-dt); s.qCd=Math.max(0,s.qCd-dt); s.eCd=Math.max(0,s.eCd-dt);
   s.boostT=Math.max(0,s.boostT-dt); s.flashT=Math.max(0,s.flashT-dt);
   if(s.shieldT>0){ s.shieldT-=dt; if(s.shieldBreak>0){ s.shieldBreak-=dt; if(s.shieldBreak<=0){ s.shieldT=0; s.shieldBreak=0; for(let k=0;k<12;k++) particles.push({x:s.x,y:s.y,vx:rand(-160,160),vy:rand(-160,160),t:.4,c:'#a8ecff',r:3}); } } }
-  if(s.trigT>0){ s.trigT-=dt; s.rampT+=dt; } else s.rampT=0;
+  if(s.trigT>0){ s.trigT-=dt; s.rampT=Math.min((CLASSES[s.cls].rampTime||1),s.rampT+dt); } else s.rampT=Math.max(0,s.rampT-dt);
   if(s.qdShots>0 && !s.dead){ s.qdT-=dt; while(s.qdShots>0 && s.qdT<=0){ quickDrawShot(s); s.qdShots--; s.qdT+=0.075; } }
   if(s.scanPulses>0){ s.scanT-=dt; if(s.scanT<=0){ scanPulse(s); s.scanPulses--; s.scanT=1; } } s.hitFlash-=dt; s.invuln-=dt; s.recoil=Math.max(0,(s.recoil||0)-dt*8);
   if(s.regen && s.ammo<s.mag){ s.regenT+=dt; if(s.regenT>=1/s.regen){ s.regenT=0; s.ammo++; } } else s.regenT=0;
