@@ -48,7 +48,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(560px,80vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v9.6</p>
+  <p class="sub">Top-down toy blaster prototype v9.7</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -108,7 +108,7 @@ const CFG = {
 };
 const CLASSES={
   assault:{name:'Assault',e:'boost',eCd:15,guns:['rifle','burst'],defQ:'smoke',
-    desc:'Kit: +2 HP per tag. E: combat boost (+30% move speed for 10s).'},
+    desc:'Kit: +2 HP per tag. E: combat boost (+50% move speed and +25% fire rate for 10s).'},
   sniper:{name:'Sniper',view:1.5,e:'scanner',eCd:15,maxScanners:2,guns:['sniper','dmr'],defQ:'quickdraw',
     desc:'Kit: +50% view range. E: throw a scanner (360° sight, half range, 3 HP, two down at once, they stay after you die).'},
   heavy:{name:'Heavy',e:'shield',eCd:15,guns:['minigun','hshotgun'],defQ:'infammo',
@@ -137,7 +137,7 @@ const ABIL={smoke:'SMOKE',boost:'BOOST',scan:'SCAN',scanner:'SCANNER',flash:'FLA
 const TIERS={ rookie:{name:'Rookie',stars:1,react:.6,err:.09,turn:5,dodge:.15,sight:.8,abil:.5},
               regular:{name:'Regular',stars:2,react:.35,err:.035,turn:8,dodge:.45,sight:.95,abil:1},
               veteran:{name:'Veteran',stars:3,react:.17,err:.01,turn:11.5,dodge:.8,sight:1.05,abil:1.7} };
-CFG.hitInvuln=0.2; CFG.boostMul=1.3; CFG.boostTime=10; CFG.shieldTime=5; CFG.shieldMul=0.7; CFG.flashTime=2; CFG.scannerHp=3;
+CFG.hitInvuln=0.2; CFG.boostMul=1.5; CFG.boostFire=1.25; CFG.boostTime=10; CFG.shieldTime=5; CFG.shieldMul=0.7; CFG.flashTime=2; CFG.scannerHp=3;
 const rand=(a,b)=>a+Math.random()*(b-a), clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const dist2=(ax,ay,bx,by)=>(ax-bx)**2+(ay-by)**2;
 function angDiff(a,b){ let d=b-a; while(d>Math.PI)d-=2*Math.PI; while(d<-Math.PI)d+=2*Math.PI; return d; }
@@ -683,12 +683,12 @@ function moveEnt(s,mx,my,dt){
   if(s.frozen){ s.vx=s.vy=0; return; }
   { const C=gunOf(s); let k=1;
     if(C.rampTo){ const cur=C.delay+(C.rampTo-C.delay)*clamp(s.rampT/C.rampTime,0,1); k=s.fireDelay/cur; }
-    s.fireT-=dt*k; }
+    if(s.boostT>0) k*=CFG.boostFire; s.fireT-=dt*k; }
   s.infT=Math.max(0,s.infT-dt); s.dashCd=Math.max(0,s.dashCd-dt); s.qCd=Math.max(0,s.qCd-dt); s.eCd=Math.max(0,s.eCd-dt);
   s.boostT=Math.max(0,s.boostT-dt); s.flashT=Math.max(0,s.flashT-dt);
   if(s.shieldT>0){ s.shieldT-=dt; if(s.shieldBreak>0){ s.shieldBreak-=dt; if(s.shieldBreak<=0){ s.shieldT=0; s.shieldBreak=0; for(let k=0;k<12;k++) particles.push({x:s.x,y:s.y,vx:rand(-160,160),vy:rand(-160,160),t:.4,c:'#a8ecff',r:3}); } } }
   if(s.trigT>0){ s.trigT-=dt; s.rampT=Math.min((gunOf(s).rampTime||1),s.rampT+dt); } else s.rampT=Math.max(0,s.rampT-dt);
-  if(s.burstLeft>0){ s.burstT-=dt; if(s.burstT<=0){ if(s.dead||s.frozen||(s.ammo<=0&&s.infT<=0)) s.burstLeft=0; else { const G=gunOf(s); fireRound(s,G,s.infT>0); s.burstLeft--; s.burstT=G.burstGap||0.08; } } }
+  if(s.burstLeft>0){ s.burstT-=dt*(s.boostT>0?CFG.boostFire:1); if(s.burstT<=0){ if(s.dead||s.frozen||(s.ammo<=0&&s.infT<=0)) s.burstLeft=0; else { const G=gunOf(s); fireRound(s,G,s.infT>0); s.burstLeft--; s.burstT=G.burstGap||0.08; } } }
   if(s.qdShots>0 && !s.dead){ s.qdT-=dt; while(s.qdShots>0 && s.qdT<=0){ quickDrawShot(s); s.qdShots--; s.qdT+=0.075; } }
   if(s.scanPulses>0){ s.scanT-=dt; if(s.scanT<=0){ scanPulse(s); s.scanPulses--; s.scanT=1; } } s.hitFlash-=dt; s.invuln-=dt; s.recoil=Math.max(0,(s.recoil||0)-dt*8);
   if(s.regen && s.ammo<s.mag){ s.regenT+=dt; if(s.regenT>=1/s.regen){ s.regenT=0; s.ammo++; } } else s.regenT=0;
