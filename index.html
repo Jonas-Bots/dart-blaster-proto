@@ -1666,11 +1666,12 @@ function drawToyEnemy(c,s){
   c.restore();
   if(s.shieldT>0){ const br=s.shieldBreak>0 && Math.floor(game.time*20)%2; c.globalAlpha=br?.25:.55;
     c.fillStyle='rgba(76,201,240,.22)'; c.strokeStyle='#a8ecff'; c.lineWidth=3; c.beginPath(); c.arc(s.x,s.y,r+11,0,7); c.fill(); c.stroke(); c.globalAlpha=1; }
-  if(s.enemyType==='warrior') drawCrown(c,s.x,s.y-r-24,0.85);
+  if(s.enemyType==='warrior') drawCrown(c,s.x,s.y-r-18,0.8);
   c.font='bold 9.5px system-ui'; c.textAlign='center';
-  const tw=c.measureText(st.label).width+8;
-  c.fillStyle='rgba(15,15,26,.78)'; roundRect(c,s.x-tw/2,s.y+r+4,tw,13,4); c.fill();
-  c.fillStyle=st.body; c.fillText(st.label,s.x,s.y+r+13.5);
+  const tw=c.measureText(st.label).width+8, th=13;
+  const ly=placeLabel(s.x,s.y+r+4,tw,th,1);
+  c.fillStyle='rgba(15,15,26,.85)'; roundRect(c,s.x-tw/2,ly,tw,th,4); c.fill();
+  c.fillStyle=st.body; c.fillText(st.label,s.x,ly+9.5);
 }
 function drawFortPoint(c){
   if(mode!=='fort'||!game.fort) return;
@@ -1805,7 +1806,19 @@ function drawArtifact(c){
   c.beginPath(); for(let i=0;i<5;i++){ const an=i/5*Math.PI*2; c.lineTo(Math.cos(an)*13,Math.sin(an)*13); c.lineTo(Math.cos(an+.63)*6,Math.sin(an+.63)*6); } c.closePath(); c.fill(); c.stroke(); c.restore();
 }
 
+let labelBoxes=[];
+function placeLabel(x,y,w,h,dir){
+  let ty=y;
+  for(let k=0;k<4;k++){
+    const hit=labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+2 && ty<b.y+b.h+1 && ty+h+1>b.y);
+    if(!hit) break;
+    ty+=dir*(h+2);
+  }
+  labelBoxes.push({x,y:ty,w,h});
+  return ty;
+}
 function render(){
+  labelBoxes.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#05050c'; ctx.fillRect(0,0,W,H);
   if(!player) return;
   const p=player;
@@ -1872,7 +1885,10 @@ function render(){
   for(const c of cares) if(c.team===p.team) drawCare(ctx,c);
   for(const pg of pings) if(pg.team===p.team) drawPing(ctx,pg);
   for(const f of flashes){ const k=f.t/0.5; ctx.globalAlpha=(1-k)*.9; const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,40+k*220); g.addColorStop(0,'#fffef5'); g.addColorStop(1,'rgba(255,254,245,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(f.x,f.y,40+k*220,0,7); ctx.fill(); ctx.globalAlpha=1; }
-  for(const e of ents) if(!e.dead && e!==p && !isFoe(e,p)){ drawEnt(ctx,e); ctx.fillStyle='#fff'; ctx.font=`bold ${11/cam.zoom}px system-ui`; ctx.textAlign='center'; ctx.fillText(e.name,e.x,e.y-26); }
+  for(const e of ents) if(!e.dead && e!==p && !isFoe(e,p)){ drawEnt(ctx,e); ctx.font=`bold ${11/cam.zoom}px system-ui`; ctx.textAlign='center';
+    const nw=ctx.measureText(e.name).width+8, nh=13/cam.zoom, ny=placeLabel(e.x,e.y-36,nw,nh,-1);
+    ctx.fillStyle='rgba(10,12,22,.72)'; roundRect(ctx,e.x-nw/2,ny,nw,nh,4); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(e.name,e.x,ny+nh*0.78); }
   if(!p.dead) drawEnt(ctx,p);
   for(const b of boosters) if(b.team===p.team) drawBooster(ctx,b);
   drawFlags(ctx);
