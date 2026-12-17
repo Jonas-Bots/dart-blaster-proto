@@ -50,7 +50,7 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(470px,70vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v10.4</p>
+  <p class="sub">Top-down toy blaster prototype v10.5</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
@@ -568,7 +568,7 @@ let playerClass='assault', playerGun='rifle', playerQ='smoke'; let pings=[], sca
 function startGame(m,r){
   mode=m; role=r||'atk'; if(curMap!==selMap) loadMap(selMap); drawFloor(mode);
   ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[]; cares=[]; boosters=[];
-  game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''};
+  game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''}; SBteam[1]=SBteam[2]=null;
   for(const l of lights) relight(l);
   for(const g of gasVents) smokes.push({x:g.x,y:g.y,r:g.r,r0:g.r,t:rand(0,6),alpha:.92,gas:true,puffs:Array.from({length:18},()=>({a:rand(0,7),d:rand(0,.85),s:rand(.35,.7),w:rand(-.25,.25),ph:rand(0,7)}))});
   if(mode==='arena'){
@@ -912,7 +912,7 @@ function updateBot(b,dt){
   if(b.heard) { b.heard.t-=dt; if(b.heard.t<=0) b.heard=null; }
   if(b.lastSeen){ b.lastSeen.t-=dt; if(b.lastSeen.t<=0) b.lastSeen=null; }
   b.aiming=false;
-  let mx=0,my=0, face=null;
+  let mx=0,my=0, face=null, aimTurn=false;
   // ---------- strategic goal ----------
   const goal = strategicGoal(b);
   if(goal) setGoal(b,goal.x,goal.y,goal.tol);
@@ -928,11 +928,18 @@ function updateBot(b,dt){
       const perp=fa+b.strafe*Math.PI/2; mx=mx*.4+Math.cos(perp)*.7; my=my*.4+Math.sin(perp)*.7;
       if(d<150){ mx-=Math.cos(fa); my-=Math.sin(fa); }
       if(Math.random()<dt*.7) b.strafe*=-1;
+      if(mode==='arena'){ let bz=null,bd2=1e18; for(const z of boosters){ if(z.team!==b.team||z.hp<=0) continue; const q=dist2(z.x,z.y,b.x,b.y); if(q<bd2){bd2=q;bz=z;} }
+        if(bz && bd2>(CFG.boosterR*0.8)**2 && bd2<450*450 && d>160){ const l=Math.sqrt(bd2); mx+=(bz.x-b.x)/l*SB.boostPull; my+=(bz.y-b.y)/l*SB.boostPull; } } // drift back toward our booster while fighting
     }
     if(b.ammo>0 && b.seeT>b.sk.react && Math.abs(angDiff(b.face,fa))<0.14){ b.aiming = d>360 && b.ammo>0 && (b.cls==='sniper'||Math.random()<.5); shoot(b); }
     if(b.hitFlash>0 && b.dashCd<=0 && Math.random()<b.sk.dodge){ const perp=fa+b.strafe*Math.PI/2; tryDash(b,{x:Math.cos(perp),y:Math.sin(perp)}); }
     botCombatAbilities(b,foe,d,dt);
     if(b.task==='hide' && b.ammo===0 && d<300){ b.hideSpot=null; b.holdStill=false; } // flee
+  }
+  if(!foe && mode==='arena' && b.ammo>1){ // darts pass through smoke: shoot where a foe was last seen/heard when that spot is in or behind smoke
+    const tp=sbSmokeTarget(b);
+    if(tp){ const fa3=Math.atan2(tp.y-b.y,tp.x-b.x); face=fa3; aimTurn=true; mx*=.4; my*=.4; b.sfT=(b.sfT||0)-dt;
+      if(Math.abs(angDiff(b.face,fa3))<0.12 && b.sfT<=0){ b.sfT=SB.smokeFireGap; shoot(b); } }
   }
   if(!foe) botIdleAbilities(b,mx||my,dt);
   if(!foe && b.lightTgt){ const l=b.lightTgt; // shoot out a wall light we're standing in
@@ -944,14 +951,14 @@ function updateBot(b,dt){
   } else if(!foe && mv) face += Math.sin(game.time*2+b.y*0.01)*0.35; // glance around
   // stuck detection
   b.stuckT+=dt; if(b.stuckT>1){ if(dist2(b.x,b.y,b.px,b.py)<16*16 && (mx||my) && !b.holdStill){ b.path=null; b.goal=null; b.strafe*=-1; b.roamT=0; } b.stuckT=0; b.px=b.x; b.py=b.y; }
-  const turn=(foe?b.sk.turn:5)*dt; b.face+=clamp(angDiff(b.face,face),-turn,turn);
+  const turn=((foe||aimTurn)?b.sk.turn:5)*dt; b.face+=clamp(angDiff(b.face,face),-turn,turn);
   moveEnt(b,mx,my,dt);
 }
 function botCombatAbilities(b,foe,d,dt){
   if(mode==='hns'){ if(b.hp===1 && b.maxHp>1 && b.qCd<=0 && Math.random()<dt*1.5) useAbility(b,'q',{x:b.x,y:b.y}); return; }
   const r=dt*b.sk.abil;
   if(b.qCd<=0){
-    if(b.q==='smoke'){ if(b.hp===1 && Math.random()<r*1.5) useAbility(b,'q',{x:b.x,y:b.y}); }
+    if(b.q==='smoke'){ if(b.hp<=SB.smokeThrowHp && d>SB.smokeMinD && Math.random()<r*SB.smokeThrowP) useAbility(b,'q',{x:b.x,y:b.y}); }
     else if(b.q==='infammo'){ if(d<520 && (b.ammo<=4 || b.hp<b.maxHp) && Math.random()<r*2) useAbility(b,'q'); }
     else if(b.q==='quickdraw'){ if(d<380 && Math.abs(angDiff(b.face,Math.atan2(foe.y-b.y,foe.x-b.x)))<0.25 && Math.random()<r*2) useAbility(b,'q'); }
     else if(b.q==='care'){ if((b.ammo<=3 || b.hp<b.maxHp) && Math.random()<r*1.5) useAbility(b,'q',{x:b.x-Math.cos(b.face)*40,y:b.y-Math.sin(b.face)*40}); }
@@ -985,6 +992,7 @@ function strategicGoal(b){
   b.holdStill=false;
   // out of ammo: go get darts (not for seeker; regen)
   if(b.ammo===0 && !b.regen && !(artifact&&artifact.carrier===b) && !b.flagC){ const p=nearestPickup(b, b.task==='hide'?500:1200); if(p) return p; }
+  if(mode==='arena'){ const g=sbGoal(b); if(g) return g; if(b.holdStill) return null; }
   if(b.foe && !(artifact&&artifact.carrier===b) && !b.flagC && b.task!=='hide') return null; // fight in place
   if(mode==='extract'){
     const A=artifact;
@@ -1053,10 +1061,50 @@ function strategicGoal(b){
   // arena
   if(b.heard) return b.heard; if(b.lastSeen) return b.lastSeen;
   if(b.ammo<b.mag){ const p=nearestPickup(b,350); if(p) return p; }
-  return roam(b);
+  return mode==='arena'?sbFormGoal(b):roam(b);
 }
 
 // ======================= UPDATE: WORLD =======================
+// ======================= SMARTER BOTS (v10.5; decision logic only, every tier) =======================
+// Found by paired self-play simulation (see sim results). Arena mode only for goals/formation/smoke fire.
+// Darts pass through smoke, so bots shoot into smoke where they last saw/heard a foe, hold position inside smoke
+// for cover, stand in their own support booster's area, throw smoke when hurt, and stick together as a group.
+const SB={ smokeFireRange:620, smokeFireGap:0.28, smokeSeekD:320, smokeThrowHp:2, smokeThrowP:2.2, smokeMinD:130,
+  boostSeekD:650, boostPull:0.45, stickR:230 };
+const SBteam={1:null,2:null};
+function sbSmokeBetween(ax,ay,bx,by){ for(const s of smokes){ if(s.r<30) continue; if(segCircle(ax,ay,bx,by,s.x,s.y,s.r*0.75)) return true; } return false; }
+function sbSmokeCover(b,maxD){ let best=null,bd=maxD*maxD; for(const s of smokes){ if(s.r<45) continue; if(!s.gas && s.t>CFG.smokeLife-1.3) continue; const d=dist2(s.x,s.y,b.x,b.y); if(d<bd){ bd=d; best=s; } } return best; }
+function sbSmokeTarget(b){ // last seen / heard enemy position that is inside or behind smoke and worth shooting at
+  const tp=(b.lastSeen&&b.lastSeen.t>0)?b.lastSeen:(b.heard&&b.heard.t>0?b.heard:null); if(!tp) return null;
+  const d=Math.hypot(tp.x-b.x,tp.y-b.y); if(d>SB.smokeFireRange||d<50) return null;
+  if(!wallLOS(b.x,b.y,tp.x,tp.y)) return null;
+  if(!(inSmokeAt(tp.x,tp.y)||sbSmokeBetween(b.x,b.y,tp.x,tp.y))) return null;
+  return tp;
+}
+function sbMateAvg(b){ let n=0,x=0,y=0; for(const a of ents){ if(a===b||a.dead||isFoe(a,b)) continue; x+=a.x; y+=a.y; n++; } return n?{x:x/n,y:y/n,n}:null; }
+function sbFormGoal(b){ // stick together: close up on the group's centre, otherwise travel to a shared team waypoint
+  const c=sbMateAvg(b);
+  if(c && Math.hypot(c.x-b.x,c.y-b.y)>SB.stickR) return {...safePt({x:c.x,y:c.y},{x:b.x,y:b.y}),tol:90};
+  let tg=SBteam[b.team]; if(!tg||game.time>tg.until||(c&&Math.hypot(c.x-tg.x,c.y-tg.y)<120)){ const p=randomOpen(); tg=SBteam[b.team]={x:p.x,y:p.y,until:game.time+rand(7,12)}; }
+  return {x:tg.x,y:tg.y,tol:140};
+}
+function sbGoal(b){ // returns a goal that overrides the default, or null; may set holdStill
+  const foe=b.foe, threat=!!(foe||b.lastSeen||b.heard);
+  // 1) smoke cover: when an unseen threat is around, go to / hold inside smoke, facing the threat
+  const here=inSmokeAt(b.x,b.y);
+  const sm=sbSmokeCover(b, here?60:SB.smokeSeekD);
+  if(sm && threat && !foe){
+    if(dist2(sm.x,sm.y,b.x,b.y)>=(sm.r*0.55)**2) return {x:sm.x,y:sm.y,tol:30};
+    const tp=b.lastSeen||b.heard; b.holdStill=true; b.holdFace=tp?Math.atan2(tp.y-b.y,tp.x-b.x):b.face; b.path=null; return null;
+  }
+  // 2) own support booster: walk to it and stand in it (support itself keeps moving)
+  let bz=null,bd=1e18; for(const z of boosters){ if(z.team!==b.team||z.hp<=0||z.t>CFG.boosterLife-2.5) continue; const d=dist2(z.x,z.y,b.x,b.y); if(d<bd){bd=d;bz=z;} }
+  if(bz){ const d=Math.sqrt(bd);
+    if(d>CFG.boosterR*0.6 && d<SB.boostSeekD && !foe) return {x:bz.x,y:bz.y,tol:36};
+    if(d<=CFG.boosterR*0.9 && !foe && !threat && b.cls!=='support'){ b.holdStill=true; b.holdFace=b.face; b.path=null; return null; } }
+  return null;
+}
+
 function update(dt){
   game.time+=dt;
   if(mode==='arena' && game.tags && !game.over){ const a=game.tags[1], b=game.tags[2];
