@@ -56,17 +56,17 @@
 <canvas id="c"></canvas>
 <div id="menu" class="overlay">
   <h1><img src="assets/env/logo_war.svg" alt="DART BLASTER" style="width:min(470px,70vw);display:block;margin:0 auto;filter:drop-shadow(0 6px 0 #0006)"></h1>
-  <p class="sub">Top-down toy blaster prototype v10.7</p>
+  <p class="sub">Top-down toy blaster prototype v10.8</p>
   <div class="modes">
     <div class="mode"><h2>Arena</h2><p>5v5 team deathmatch. First team to 30 tags wins, or the most tags after 3:00. You see what your teammates see.</p>
       <button data-mode="arena">Play</button></div>
-    <div class="mode"><h2>Extraction</h2><p>3 attackers vs 4 defenders. Attackers grab the artifact at A and carry it to B or C. Defenders stop them before the 3:00 clock runs out.</p>
+    <div class="mode"><h2>Extraction</h2><p>3v4, one life, 90s rounds. Carry the artifact from A into B or C and hold that site for 10s. First to 4. Sides swap after 3 rounds.</p>
       <button data-mode="extract" data-role="atk">Attack (3)</button><button class="alt" data-mode="extract" data-role="def">Defend (4)</button></div>
     <div class="mode"><h2>Hide &amp; Seek</h2><p>1 Seeker (10 lives, 10 regenerating darts, long sight) vs 10 Hiders (1 life, 1 dart max). 15s to hide.</p>
       <button data-mode="hns" data-role="seek">Seek</button><button class="alt" data-mode="hns" data-role="hide">Hide</button></div>
     <div class="mode"><h2>Juggernaut</h2><p>10 vs 1. The Juggernaut has 10 HP, double darts and double fire rate, and scores a point per tag. Tag the Juggernaut to become it. First to 15.</p>
       <button data-mode="jugg">Play</button></div>
-    <div class="mode"><h2>Capture the Flag</h2><p>5v5. Camps on the left and right, flags at the top and bottom. Grab the enemy flag and bring it to your camp. First to 3 caps.</p>
+    <div class="mode"><h2>Capture the Flag</h2><p>5v5, one life, 90s rounds. Steal the enemy flag, bring it into your camp, and hold it there for 10s. First to 4. Sides swap after 3 rounds.</p>
       <button data-mode="ctf">Play</button></div>
     <div class="mode"><h2>Defend the Fort</h2><p>Player + 2 bots defend the central fort against waves of toy bots. Heal inside the point. Lose at 20 point damage.</p>
       <button data-mode="fort">Play</button></div>
@@ -80,6 +80,7 @@
   <div class="keys">
     <b>WASD</b><span>Move</span><b>LMB</b><span>Shoot</span>
     <b>RMB (hold)</b><span>Aim: accurate, slow, quiet, see further</span><b>Shift</b><span>Dash (3s)</span>
+    <b>C / Ctrl</b><span>Walk (Extraction &amp; CTF): slow, quiet, small footsteps</span><b>Space</b><span>Spectate the next teammate when tagged out</span>
     <b>Q / E</b><span>Class abilities</span><b>Esc / R</b><span>Menu / restart</span>
   </div>
 </div>
@@ -137,6 +138,12 @@ const CFG = {
   pickupR: 24, maxPickups: 110,
   darkness: 0.84,
   hearFoot: 470, hearDash: 650, hearShot: 1600, hearClack: 520, hearSmoke: 1300,
+};
+// v10.8 tactical rounds (Extraction + CTF only). Other modes do not read these.
+const TAC = {
+  roundTime: 90, holdTime: 10, winRounds: 4, intermission: 3.6,
+  walkMul: 0.42, hearWalk: 155,
+  ghostTime: 4.5, markTime: 7, objHear: 820,
 };
 const CLASSES={
   assault:{name:'Assault',e:'boost',eCd:15,guns:['rifle','burst'],defQ:'smoke',
@@ -588,6 +595,7 @@ function sfx(type,vol,pan){
   else if(type==='smoke'){ noise(0.9,600,0.4,0.6); }
   else if(type==='pickup'){ tone(0.08,700,1100,0.3,'triangle'); }
   else if(type==='empty'){ tone(0.04,300,250,0.25,'square'); }
+  else if(type==='obj'){ tone(0.18,220,90,0.4,'triangle'); noise(0.22,280,0.7,0.45); }
 }
 
 // ======================= STATE =======================
@@ -611,12 +619,465 @@ function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.rand
 function tierMix(n){ const base=shuffle(['rookie','regular','veteran']); const out=[]; for(let i=0;i<n;i++) out.push(TIERS[base[i%3]]); return shuffle(out); }
 function classMix(n){ const base=shuffle(['assault','sniper','heavy','support']); const out=[]; for(let i=0;i<n;i++) out.push(base[i%base.length]); return shuffle(out); }
 let playerClass='assault', playerGun='rifle', playerQ='smoke'; let pings=[], scanners=[], flashes=[], cares=[], boosters=[];
-function startGame(m,r){
-  mode=m; role=r||'atk'; const mapKey=(m==='fort')?'fort_playroom':selMap; if(curMap!==mapKey) loadMap(mapKey); drawFloor(mode);
-  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null; pings=[]; scanners=[]; flashes=[]; cares=[]; boosters=[];
-  game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''}; SBteam[1]=SBteam[2]=null;
+let ripples=[], marks=[], shotFx=[], ghosts=[];
+
+// ======================= TACTICAL ROUNDS (v10.8 Extraction + CTF) =======================
+function tacMode(){ return mode==='extract'||mode==='ctf'; }
+function youAttack(){ return game.swapped ? !game.startAtk : !!game.startAtk; }
+function campOf(team){ return ((team===1)!==!!game.swapped)?1:2; }
+function inCircle(x,y,c){ return !!(c&&dist2(x,y,c.x,c.y)<=(c.r||90)**2); }
+function clampLocked(s){
+  const z=s.locked; if(!z||s.dead) return;
+  const dx=s.x-z.x, dy=s.y-z.y, d=Math.hypot(dx,dy)||0.0001, lim=Math.max(10,(z.r||90)-1);
+  if(d<=lim) return;
+  s.x=z.x+dx/d*lim; s.y=z.y+dy/d*lim;
+  const nx=dx/d, ny=dy/d, vn=s.vx*nx+s.vy*ny;
+  if(vn>0){ s.vx-=vn*nx; s.vy-=vn*ny; }
+  if(s.dashT>0) s.dashT=0;
+}
+function objPing(x,y,src){
+  emit(src||null,'obj',x,y,TAC.objHear);
+  ripples.push({x,y,t:0,life:1.25,max:92,walk:false,obj:true,src:src||null,team:src?src.team:0});
+}
+function pickSpec(){
+  if(!player) return null;
+  const mates=ents.filter(e=>e!==player&&!e.dead&&e.team===player.team);
+  if(mates.length){
+    if(game.spec&&!game.spec.dead&&mates.includes(game.spec)) return game.spec;
+    game.spec=mates[0]; return game.spec;
+  }
+  const any=ents.filter(e=>!e.dead);
+  if(game.spec&&!game.spec.dead&&any.includes(game.spec)) return game.spec;
+  game.spec=any[0]||null; return game.spec;
+}
+function clearCombat(){
+  ents=[]; darts=[]; pickups=[]; smokes=[]; grenades=[]; particles=[]; popups=[]; sounds=[]; artifact=null;
+  pings=[]; scanners=[]; flashes=[]; cares=[]; boosters=[]; ripples=[]; marks=[]; shotFx=[]; ghosts=[];
+  SBteam[1]=SBteam[2]=null;
   for(const l of lights) relight(l);
   for(const g of gasVents) smokes.push({x:g.x,y:g.y,r:g.r,r0:g.r,t:rand(0,6),alpha:.92,gas:true,puffs:Array.from({length:18},()=>({a:rand(0,7),d:rand(0,.85),s:rand(.35,.7),w:rand(-.25,.25),ph:rand(0,7)}))});
+}
+function bootPlayer(){
+  if(!player) return;
+  player.qCd=0; player.eCd=0;
+  player.face=Math.atan2(WORLD_H/2-player.y,WORLD_W/2-player.x);
+  cam.x=player.x; cam.y=player.y;
+  state='play';
+  document.getElementById('menu').style.display='none';
+  document.getElementById('over').style.display='none';
+  document.getElementById('fortRespawn').style.display='none';
+}
+function endRound(winnerTeam, why){
+  if(!game||game.roundPhase!=='play'||game.over) return;
+  game.roundPhase='inter'; game.phaseT=TAC.intermission;
+  for(const e of ents) e.frozen=true;
+  if(winnerTeam===player.team) game.youWins++;
+  else if(winnerTeam) game.themWins++;
+  game.lastWin=winnerTeam;
+  const tag=winnerTeam===0?'ROUND DRAW':winnerTeam===player.team?'ROUND WON':'ROUND LOST';
+  game.msg=tag+'   '+game.youWins+' - '+game.themWins+(why?'   ·   '+why:'');
+  game.msgT=TAC.intermission;
+  if(game.youWins>=TAC.winRounds||game.themWins>=TAC.winRounds) game.matchOver=true;
+}
+function updateInter(dt){
+  if(game.msgT) game.msgT=Math.max(0,game.msgT-dt);
+  game.phaseT-=dt;
+  if(game.phaseT>0) return;
+  if(game.matchOver||game.over){
+    if(!game.over){
+      const win=game.youWins>=TAC.winRounds;
+      endGame(win,(win?'Your team':'The enemy')+' won the match '+game.youWins+'-'+game.themWins+'. First to '+TAC.winRounds+' rounds.'+(game.swapped?' Sides swapped after round 3.':''), win?'VICTORY':'DEFEAT');
+    }
+    return;
+  }
+  game.round++;
+  const half=game.round===4;
+  if(game.round>=4) game.swapped=true;
+  setupTacRound(half);
+  bootPlayer();
+}
+function objectiveLive(){ return !!(game.hold&&game.hold.running); }
+function checkElim(){
+  if(!tacMode()||game.roundPhase!=='play'||game.over||objectiveLive()) return;
+  const a=ents.some(e=>e.team===1&&!e.dead), b=ents.some(e=>e.team===2&&!e.dead);
+  if(a&&b) return;
+  if(!a&&!b) endRound(0,'Both teams fell');
+  else endRound(a?1:2,'Team wiped');
+}
+function tacAlive(team){ return ents.filter(e=>e.team===team&&!e.dead).length; }
+function setupTacRound(half){
+  clearCombat();
+  game.time=0; game.over=false; game.limit=TAC.roundTime; game.roundPhase='play';
+  game.hold=null; game.siteLocked=null; game.spec=null; game.msgT=0;
+  if(mode==='extract') setupExtractRound(half);
+  else setupCtfRound(half);
+}
+function paintBot(e,i,tm,cm){ e.sk=tm[i]; applyClass(e,cm[i]); e.lives=1; }
+function setupExtractRound(half){
+  const myTeam=youAttack()?1:2; game.playerTeam=myTeam;
+  const mk=(team,idx,isP,task)=>{
+    const arr=team===1?spawns.atk:spawns.def, sp=arr.length?arr[idx%arr.length]:sideOpen(team);
+    return makeEnt(sp.x,sp.y,team,{isPlayer:isP,lives:1,name:isP?'You':NAMES[(team*5+idx)%NAMES.length],
+      color:isP?TEAMCOL.me:(team===myTeam?TEAMCOL.ally:TEAMCOL.foe), face:team===1?0:Math.PI, task});
+  };
+  let carryGiven=false, di=0;
+  const defTasks=['anchorB','anchorC','hunt','hunt'];
+  for(let i=0;i<3;i++){
+    const isP=myTeam===1&&i===0;
+    let task='escort';
+    if(!isP&&!carryGiven){ task='carry'; carryGiven=true; }
+    ents.push(mk(1,i,isP,isP?'player':task));
+  }
+  for(let i=0;i<4;i++){
+    const isP=myTeam===2&&i===0;
+    ents.push(mk(2,i,isP,isP?'player':defTasks[di++%defTasks.length]));
+  }
+  player=ents.find(e=>e.isPlayer);
+  for(const t of [1,2]){ const bots=ents.filter(e=>e.team===t&&!e.isPlayer), tm=tierMix(bots.length), cm=classMix(bots.length);
+    bots.forEach((b,i)=>paintBot(b,i,tm,cm)); }
+  applyClass(player,playerClass,playerGun); player.lives=1;
+  artifact={x:zone.A.x,y:zone.A.y,carrier:null,home:true,dropT:0};
+  game.atkSite=Math.random()<.5?'B':'C';
+  scatterDarts(16);
+  const roleTxt=myTeam===1?'ATTACK':'DEFEND';
+  game.msg=(half?'HALFTIME — sides swapped. ':'')+roleTxt+' · one life · artifact at A · hold B or C for 10s. Walk with C.';
+  game.msgT=half?4.2:3.2;
+}
+function setupCtfRound(half){
+  game.playerTeam=1; game.caps=null; game.overtime=false; game.flags={}; game.capZ={};
+  for(const t of [1,2]){
+    const g=campOf(t), h=ctfDef.flags[g], cap=ctfDef.caps[g];
+    game.flags[t]={team:t,home:{x:h.x,y:h.y},x:h.x,y:h.y,carrier:null,atHome:true,dropT:0};
+    game.capZ[t]=cap;
+  }
+  const sp=ctfSpawn(campOf(1),0);
+  player=makeEnt(sp.x,sp.y,1,{isPlayer:true,lives:1,color:TEAMCOL.me,name:'You',face:0,task:'player'});
+  ents.push(player); applyClass(player,playerClass,playerGun); player.lives=1;
+  const tm=tierMix(9), cm=classMix(9);
+  const R1=['attack','defend','defend','escort'], R2=['attack','attack','defend','defend','escort'];
+  for(let i=0;i<9;i++){
+    const team=i<4?1:2, idx=team===1?i+1:i-4, p=ctfSpawn(campOf(team),idx);
+    const bot=makeEnt(p.x,p.y,team,{lives:1,name:NAMES[i%NAMES.length],color:team===1?TEAMCOL.ally:TEAMCOL.foe,face:team===1?0:Math.PI,task:team===1?R1[i]:R2[i-4]});
+    ents.push(applyClass(bot,cm[i])); bot.sk=tm[i]; bot.lives=1;
+  }
+  scatterDarts(24);
+  game.msg=(half?'HALFTIME — camps swapped. ':'')+'Steal the enemy flag, bring it to your camp, hold 10s. One life. Walk with C.';
+  game.msgT=half?4.2:3.2;
+}
+function ringPost(z,ang,extra){
+  const base=(z.r||90)+(extra||40);
+  for(const mul of [1,0.72,1.35,0.45]){
+    const x=z.x+Math.cos(ang)*base*mul, y=z.y+Math.sin(ang)*base*mul;
+    if(!pointInWall(x,y)) return {x,y};
+  }
+  return {x:z.x,y:z.y};
+}
+function tacClue(b){
+  const h=b.heard&&b.heard.t>0.7?b.heard:null, l=b.lastSeen&&b.lastSeen.t>0.7?b.lastSeen:null;
+  if(h&&l) return h.t>=l.t?h:l;
+  return h||l||null;
+}
+function holdPost(b,x,y,face){
+  b.walking=true;
+  if(dist2(b.x,b.y,x,y)<34*34){ b.holdStill=true; b.holdFace=face; b.path=null; return null; }
+  return {x,y,tol:26};
+}
+function tacExtractGoal(b){
+  const A=artifact, site=zone[game.siteLocked||game.atkSite]||zone.B||zone.A, zLock=game.siteLocked?zone[game.siteLocked]:null;
+  if(b.team===1){
+    if(zLock && (b.locked||inCircle(b.x,b.y,zLock))){
+      b.walking=true;
+      if(b.foe) return {x:zLock.x,y:zLock.y,tol:30};
+      if(dist2(b.x,b.y,zLock.x,zLock.y)>(zLock.r*0.42)**2) return {x:zLock.x,y:zLock.y,tol:18};
+      b.holdStill=true; b.holdFace=Math.atan2(zone.A.y-b.y,zone.A.x-b.x); b.path=null; return null;
+    }
+    if(zLock){
+      const inside=ents.filter(e=>e.team===1&&!e.dead&&inCircle(e.x,e.y,zLock)).length;
+      const mates=ents.filter(e=>e.team===1&&!e.dead&&!e.locked);
+      const slot=Math.max(0,mates.indexOf(b));
+      if(inside<2 && slot===0){ b.walking=false; return {x:zLock.x,y:zLock.y,tol:16}; }
+      const ang=Math.atan2(zone.A.y-zLock.y,zone.A.x-zLock.x)+(slot-(mates.length-1)/2)*0.62;
+      const p=ringPost(zLock,ang,56);
+      return holdPost(b,p.x,p.y,ang);
+    }
+    if(A&&A.carrier===b){ b.walking=false; return {x:site.x,y:site.y,tol:14}; }
+    if(A&&!A.carrier){
+      const mates=ents.filter(e=>e.team===1&&!e.dead).sort((p,q)=>dist2(p.x,p.y,A.x,A.y)-dist2(q.x,q.y,A.x,A.y));
+      if(mates[0]===b||b.task==='carry'){ b.walking=dist2(b.x,b.y,A.x,A.y)<300*300; return {x:A.x,y:A.y,tol:12}; }
+      const clue=tacClue(b); if(clue){ b.walking=true; return {x:clue.x,y:clue.y,tol:40}; }
+      const ang=Math.atan2(site.y-zone.A.y,site.x-zone.A.x), p=ringPost(zone.A,ang,64);
+      return holdPost(b,p.x,p.y,ang);
+    }
+    if(A&&A.carrier){
+      const c=A.carrier;
+      if(dist2(c.x,c.y,site.x,site.y)<(site.r+170)**2){
+        const ang=Math.atan2(c.y-site.y,c.x-site.x)+(ents.indexOf(b)%2?0.85:-0.85);
+        const p=ringPost(site,ang,48);
+        return holdPost(b,p.x,p.y,Math.atan2(site.y-p.y,site.x-p.x));
+      }
+      b.walking=false;
+      const back=Math.atan2(site.y-c.y,site.x-c.x);
+      return {x:c.x-Math.cos(back)*78,y:c.y-Math.sin(back)*78,tol:46};
+    }
+    return roam(b);
+  }
+  if(zLock){ b.walking=false; return {x:zLock.x,y:zLock.y,tol:18}; }
+  if(A&&A.carrier){
+    const c=A.carrier, sB=zone.B, sC=zone.C||zone.B;
+    const toward=dist2(c.x,c.y,sB.x,sB.y)<=dist2(c.x,c.y,sC.x,sC.y)?sB:sC;
+    if(b.task==='anchorB'||b.task==='anchorC'){
+      const home=b.task==='anchorC'?sC:sB;
+      const watch=dist2(c.x,c.y,home.x,home.y)<dist2(c.x,c.y,toward.x,toward.y)+40000?home:toward;
+      if(dist2(c.x,c.y,watch.x,watch.y)<560*560){ b.walking=false; return {x:c.x,y:c.y,tol:64}; }
+      const ang=Math.atan2(zone.A.y-watch.y,zone.A.x-watch.x), p=ringPost(watch,ang,28);
+      return holdPost(b,p.x,p.y,ang);
+    }
+    b.walking=false; return {x:c.x,y:c.y,tol:70};
+  }
+  if(A&&!A.carrier&&!A.home){
+    b.walking=dist2(b.x,b.y,A.x,A.y)<220*220;
+    if(dist2(b.x,b.y,A.x,A.y)<90*90){
+      const ang=Math.atan2(zone.A.y-A.y,zone.A.x-A.x);
+      return holdPost(b,A.x+Math.cos(ang)*40,A.y+Math.sin(ang)*40,ang+Math.PI);
+    }
+    return {x:A.x,y:A.y,tol:30};
+  }
+  const clue=tacClue(b);
+  if(clue&&(b.task==='hunt'||dist2(clue.x,clue.y,b.x,b.y)<760*760)){
+    b.walking=dist2(b.x,b.y,clue.x,clue.y)<260*260;
+    return {x:clue.x,y:clue.y,tol:36};
+  }
+  const home=b.task==='anchorC'?(zone.C||zone.B):zone.B;
+  const ang=Math.atan2(zone.A.y-home.y,zone.A.x-home.x)+(b.task==='hunt'?0.8:0);
+  const p=ringPost(home,ang,26);
+  return holdPost(b,p.x,p.y,ang);
+}
+function tacCtfGoal(b){
+  const my=game.flags[b.team], en=game.flags[3-b.team], cap=game.capZ[b.team], ecap=game.capZ[3-b.team];
+  if(game.hold&&game.hold.team!==b.team){ b.walking=false; return {x:ecap.x,y:ecap.y,tol:20}; }
+  if(game.hold&&game.hold.team===b.team){
+    if(b.flagC||inCircle(b.x,b.y,cap)){
+      b.walking=true;
+      if(dist2(b.x,b.y,cap.x,cap.y)<(cap.r*0.5)**2){
+        b.holdStill=true; b.holdFace=b.foe?Math.atan2(b.foe.y-b.y,b.foe.x-b.x):Math.atan2(ecap.y-cap.y,ecap.x-cap.x); b.path=null; return null;
+      }
+      return {x:cap.x,y:cap.y,tol:16};
+    }
+    const mates=ents.filter(e=>e.team===b.team&&!e.dead&&!e.flagC);
+    const slot=Math.max(0,mates.indexOf(b));
+    const ang=Math.atan2(ecap.y-cap.y,ecap.x-cap.x)+(slot-(mates.length-1)/2)*0.55;
+    const p=ringPost(cap,ang,36);
+    return holdPost(b,p.x,p.y,ang);
+  }
+  if(b.flagC){ b.walking=false; return {x:cap.x,y:cap.y,tol:14}; }
+  if(my.carrier){ b.walking=false; return {x:my.carrier.x,y:my.carrier.y,tol:60}; }
+  if(!my.atHome&&!my.carrier){ b.walking=dist2(b.x,b.y,my.x,my.y)<240*240; return {x:my.x,y:my.y,tol:16}; }
+  if(en.carrier&&en.carrier.team===b.team){
+    const c=en.carrier, ang=game.time*0.8+ents.indexOf(b);
+    return {x:c.x+Math.cos(ang)*84,y:c.y+Math.sin(ang)*84,tol:50};
+  }
+  if(b.task==='defend'){
+    const clue=tacClue(b);
+    if(clue&&dist2(clue.x,clue.y,my.home.x,my.home.y)<720*720){ b.walking=true; return {x:clue.x,y:clue.y,tol:34}; }
+    const mid={x:WORLD_W/2,y:WORLD_H/2}, ang=Math.atan2(mid.y-my.home.y,mid.x-my.home.x);
+    const p=ringPost({x:my.home.x,y:my.home.y,r:64},ang,16);
+    return holdPost(b,p.x,p.y,ang+Math.PI);
+  }
+  const clue=tacClue(b);
+  if(clue&&b.task!=='attack'){ b.walking=dist2(b.x,b.y,clue.x,clue.y)<240*240; return {x:clue.x,y:clue.y,tol:40}; }
+  if(!en.carrier){ b.walking=dist2(b.x,b.y,en.x,en.y)<260*260; return {x:en.x,y:en.y,tol:14}; }
+  if(clue) return {x:clue.x,y:clue.y,tol:42};
+  return roam(b);
+}
+function botReadClues(b){
+  if(b.foe) return;
+  let step=null, sd=1e18;
+  for(const rp of ripples){
+    if(rp.obj||!rp.src||rp.src.dead||!isFoe(b,rp.src)) continue;
+    const d=dist2(rp.x,rp.y,b.x,b.y), reach=rp.walk?300:560;
+    if(d>reach*reach||!wallLOS(b.x,b.y,rp.x,rp.y)) continue;
+    const ang=Math.atan2(rp.y-b.y,rp.x-b.x);
+    if(d>150*150&&Math.abs(angDiff(b.face,ang))>CFG.coneAngle/2) continue;
+    if(d<sd){ sd=d; step=rp; }
+  }
+  if(step) b.heard={x:step.x+rand(-18,18),y:step.y+rand(-18,18),t:step.walk?1.7:2.5,clue:'step'};
+  for(const f of shotFx){
+    if(!f.src||!isFoe(b,f.src)||f.t>0.2) continue;
+    if(dist2(f.x,f.y,b.x,b.y)>CFG.hearShot**2||!wallLOS(b.x,b.y,f.x,f.y)) continue;
+    b.lastSeen={x:f.x,y:f.y,t:3.4,clue:'shot'};
+    b.heard={x:f.x,y:f.y,t:2.8,clue:'shot'};
+  }
+  if(!b.heard||b.heard.t<1.4){
+    for(const m of marks){
+      if(m.t>3.2||dist2(m.x,m.y,b.x,b.y)>620*620||!wallLOS(b.x,b.y,m.x,m.y)) continue;
+      const ang=Math.atan2(m.y-b.y,m.x-b.x);
+      if(dist2(m.x,m.y,b.x,b.y)>170*170&&Math.abs(angDiff(b.face,ang))>CFG.coneAngle/2) continue;
+      b.heard={x:m.x,y:m.y,t:2,clue:'mark'}; break;
+    }
+  }
+}
+function inView(v,t){
+  if(canSee(v,t)) return true;
+  // lit floor is part of your view, same as the light mask, so a marker should not sit on someone you can still see
+  if(isLit(t.x,t.y) && dist2(v.x,v.y,t.x,t.y)<800*800 && wallLOS(v.x,v.y,t.x,t.y) && (dist2(v.x,v.y,t.x,t.y)<=CFG.smokeSee**2 || !inSmokeAt(t.x,t.y))) return true;
+  return false;
+}
+function viewerSees(v,t){
+  if(!v||!t||t.dead) return false;
+  if(player.dead&&tacMode()) return inView(v,t);
+  if(inView(v,t)) return true;
+  for(const a of ents){ if(a===v||a.dead||isFoe(a,v)) continue; if(canSee(a,t)) return true; }
+  return false;
+}
+function updateGhosts(dt){
+  const v=(player.dead&&game.spec&&!game.spec.dead)?game.spec:player;
+  if(!v) return;
+  if(game.ghostViewer!==v){ for(const g of ghosts) g.live=false; game.ghostViewer=v; }
+  for(const e of ents){
+    if(!isFoe(v,e)) continue;
+    let g=ghosts.find(x=>x.ent===e);
+    const vis=!e.dead&&viewerSees(v,e);
+    if(vis){
+      if(!g){ g={ent:e,x:e.x,y:e.y,t:TAC.ghostTime,live:true}; ghosts.push(g); }
+      g.x=e.x; g.y=e.y; g.t=TAC.ghostTime; g.live=true;
+    } else if(g&&g.live){ g.live=false; g.t=TAC.ghostTime; }
+  }
+  for(let i=ghosts.length-1;i>=0;i--){
+    const g=ghosts[i];
+    if(!g.live) g.t-=dt;
+    if(g.t<=0||!ents.includes(g.ent)) ghosts.splice(i,1);
+  }
+}
+function updateExtract(dt){
+  const A=artifact;
+  if(A.carrier&&A.carrier.dead) A.carrier=null;
+  if(A.carrier){ A.x=A.carrier.x; A.y=A.carrier.y; A.home=false; }
+  if(!game.siteLocked&&A.carrier&&A.carrier.team===1){
+    const dB=zone.B?dist2(A.carrier.x,A.carrier.y,zone.B.x,zone.B.y):1e18;
+    const dC=zone.C?dist2(A.carrier.x,A.carrier.y,zone.C.x,zone.C.y):1e18;
+    if(Math.abs(Math.sqrt(dB)-Math.sqrt(dC))>140) game.atkSite=dB<dC?'B':'C';
+    for(const k of ['B','C']){
+      const z=zone[k]; if(!z||!inCircle(A.carrier.x,A.carrier.y,z)) continue;
+      game.siteLocked=k; game.atkSite=k;
+      game.hold={t:0,running:true,team:1,site:k,tick:1.6};
+      objPing(z.x,z.y,A.carrier);
+      game.msg='SITE '+k+' LOCKED. Attackers inside cannot leave. Hold 10 seconds.';
+      game.msgT=2.8;
+      break;
+    }
+  }
+  if(!A.carrier){
+    for(const e of ents){
+      if(e.dead||e.team!==1||dist2(e.x,e.y,A.x,A.y)>28*28) continue;
+      A.carrier=e; A.home=false;
+      objPing(A.x,A.y,e);
+      if(!game.atkSite) game.atkSite=Math.random()<.5?'B':'C';
+      game.msg=e===player?'You have the artifact. Carry it into B or C.':e.name+' picked up the artifact.';
+      game.msgT=2.3;
+      break;
+    }
+  }
+  if(game.siteLocked){
+    const z=zone[game.siteLocked]; let inside=0;
+    for(const e of ents){
+      if(e.team!==1||e.dead){ e.locked=null; continue; }
+      if(inCircle(e.x,e.y,z)){ if(!e.locked){ e.locked=z; if(e===player){ game.msg='LOCKED IN — you cannot leave this site.'; game.msgT=2.2; } } inside++; }
+    }
+    if(inside>0){
+      game.hold.t+=dt; game.hold.running=true;
+      game.hold.tick-=dt;
+      if(game.hold.tick<=0){ game.hold.tick=1.6; objPing(z.x,z.y,ents.find(e=>e.locked&&!e.dead)||null); }
+      if(game.hold.t>=TAC.holdTime){ endRound(1,'Site held for 10s'); return; }
+    } else {
+      game.hold.running=false;
+      endRound(2,'Hold broken — site cleared'); return;
+    }
+  }
+  checkElim();
+  if(game.roundPhase!=='play') return;
+  if(game.time>=game.limit && !(game.siteLocked&&game.hold&&game.hold.running)) endRound(2,'Time — nobody held a site');
+}
+function updateCtf(dt){
+  for(const t of [1,2]){
+    const F=game.flags[t];
+    if(F.carrier&&(F.carrier.dead||F.carrier.flagC!==F)) F.carrier=null;
+    if(F.carrier){ F.x=F.carrier.x; F.y=F.carrier.y; F.atHome=false; F.dropT=0; }
+  }
+  let active=null;
+  for(const t of [1,2]){
+    const F=game.flags[t], enemy=3-t, cap=game.capZ[enemy];
+    if(!cap||!inCircle(F.x,F.y,cap)) continue;
+    const carrierOk=F.carrier&&F.carrier.team===enemy&&!F.carrier.dead;
+    const secure=!F.carrier&&ents.some(e=>!e.dead&&e.team===enemy&&inCircle(e.x,e.y,cap));
+    if(carrierOk||secure) active={team:enemy,flag:t};
+  }
+  if(active){
+    const same=game.hold&&game.hold.team===active.team&&game.hold.flag===active.flag;
+    if(!same){
+      game.hold={team:active.team,flag:active.flag,t:0,running:true,tick:1.7};
+      const cap=game.capZ[active.team];
+      objPing(cap.x,cap.y,ents.find(e=>e.team===active.team&&!e.dead)||null);
+      game.msg=(active.team===player.team?'Your team':'The enemy')+' planted the flag. Hold the camp for 10 seconds.';
+      game.msgT=2.4;
+    }
+    game.hold.running=true; game.hold.t+=dt; game.hold.tick-=dt;
+    if(game.hold.tick<=0){ game.hold.tick=1.7; const cap=game.capZ[active.team]; objPing(cap.x,cap.y,ents.find(e=>e.flagC)||ents.find(e=>e.team===active.team&&!e.dead)||null); }
+    if(game.hold.t>=TAC.holdTime){ endRound(active.team,'Flag held for 10s'); return; }
+  } else if(game.hold){
+    const F=game.flags[game.hold.flag], cap=game.capZ[game.hold.team];
+    if(F&&cap&&inCircle(F.x,F.y,cap)&&!F.carrier){
+      if(game.hold.running){ game.msg='Hold paused — flag is in the camp but nobody is securing it.'; game.msgT=2; }
+      game.hold.running=false;
+    } else {
+      game.msg='Hold interrupted. The flag left the camp — the 10 seconds start over.';
+      game.msgT=2;
+      game.hold=null;
+    }
+  }
+  for(const t of [1,2]){
+    const F=game.flags[t];
+    if(F.carrier) continue;
+    const paused=game.hold&&game.hold.flag===t&&!game.hold.running;
+    if(!F.atHome&&!paused){
+      F.dropT+=dt;
+      if(F.dropT>=CFG.flagReturn){
+        F.x=F.home.x; F.y=F.home.y; F.atHome=true; F.dropT=0;
+        if(game.hold&&game.hold.flag===t) game.hold=null;
+        game.msg=(F.team===player.team?'Your':'The enemy')+' flag returned home'; game.msgT=2;
+        continue;
+      }
+    }
+    for(const e of ents){
+      if(e.dead||dist2(e.x,e.y,F.x,F.y)>28*28) continue;
+      if(e.team!==F.team){
+        if(e.flagC) continue;
+        F.carrier=e; F.atHome=false; e.flagC=F; F.dropT=0;
+        objPing(F.x,F.y,e);
+        game.msg=e===player?'You took the flag. Get it into your camp and stay there.':(e.team===player.team?e.name+' took the enemy flag.':'Your flag was taken!');
+        game.msgT=2.3;
+        break;
+      } else if(!F.atHome){
+        F.x=F.home.x; F.y=F.home.y; F.atHome=true; F.dropT=0;
+        if(game.hold&&game.hold.flag===t){ game.hold=null; game.msg='Flag returned — the hold is over.'; game.msgT=2; }
+        else game.msg=(e===player?'You returned the flag.':e.name+' returned the flag.');
+        if(!game.hold) game.msgT=2;
+        break;
+      }
+    }
+  }
+  checkElim();
+  if(game.roundPhase!=='play') return;
+  if(game.time>=game.limit && !(game.hold&&game.hold.running)) endRound(0,'Time');
+}
+function startGame(m,r){
+  mode=m; role=r||'atk'; const mapKey=(m==='fort')?'fort_playroom':selMap; if(curMap!==mapKey) loadMap(mapKey); drawFloor(mode);
+  clearCombat();
+  game={time:0,over:false,score:0,outs:0,limit:0,hidePhase:0,msg:''};
+  if(mode==='extract'||mode==='ctf'){
+    game.youWins=0; game.themWins=0; game.round=1; game.swapped=false; game.roundPhase='play';
+    game.startAtk=role!=='def'; game.matchOver=false; game.limit=TAC.roundTime; game.playerTeam=mode==='ctf'?1:(game.startAtk?1:2);
+    setupTacRound(false); bootPlayer(); return;
+  }
   if(mode==='arena'){
     game.limit=180; game.tags={1:0,2:0}; game.tagGoal=30;
     const sp=teamSpawn(1,0); player=makeEnt(sp.x,sp.y,1,{isPlayer:true,color:TEAMCOL.me,name:'You',face:0}); ents.push(player);
@@ -624,21 +1085,6 @@ function startGame(m,r){
     for(let i=0;i<9;i++){ const team=i<4?1:2, p=teamSpawn(team,team===1?i+1:i-4);
       ents.push(applyClass(makeEnt(p.x,p.y,team,{name:NAMES[i%NAMES.length],sk:tm[i],color:team===1?TEAMCOL.ally:TEAMCOL.foe,face:team===1?0:Math.PI}),cm[i])); }
     scatterDarts(30);
-  } else if(mode==='extract'){
-    game.limit=180;
-    const myTeam = role==='atk'?1:2;
-    const mk=(team,idx,isP)=>{ const arr=team===1?spawns.atk:spawns.def, sp=arr.length?arr[idx%arr.length]:sideOpen(team);
-      return makeEnt(sp.x,sp.y,team,{isPlayer:isP,name:isP?'You':NAMES[(team*4+idx)%NAMES.length],color:isP?TEAMCOL.me:(team===myTeam?TEAMCOL.ally:TEAMCOL.foe),
-        face:team===1?0:Math.PI,task:team===1?'attack':(idx<2?'guard':'hunt')}); };
-    for(let i=0;i<3;i++) ents.push(mk(1,i,myTeam===1&&i===0));
-    for(let i=0;i<4;i++) ents.push(mk(2,i,myTeam===2&&i===0));
-    player=ents.find(e=>e.isPlayer);
-    for(const t of [1,2]){ const bots=ents.filter(e=>e.team===t&&!e.isPlayer), tm=tierMix(bots.length), cm=classMix(bots.length);
-      bots.forEach((b,i)=>{ b.sk=tm[i]; applyClass(b,cm[i]); }); }
-    applyClass(player,playerClass,playerGun);
-    artifact={x:zone.A.x,y:zone.A.y,carrier:null,home:true,dropT:0};
-    game.atkSite=Math.random()<.5?'B':'C'; game.siteT=rand(16,26);
-    scatterDarts(16);
   } else if(mode==='jugg'){
     game.limit=240; game.goal=15;
     const sp=randomOpen(); player=makeEnt(sp.x,sp.y,1,{isPlayer:true,color:TEAMCOL.me,name:'You'}); ents.push(player); applyClass(player,playerClass,playerGun);
@@ -647,14 +1093,6 @@ function startGame(m,r){
       ents.push(applyClass(makeEnt(p.x,p.y,1,{name:NAMES[i%NAMES.length],sk:tm[i],color:TEAMCOL.ally}),cm[i])); }
     makeJugg(pick(ents.filter(e=>!e.isPlayer)));
     scatterDarts(30);
-  } else if(mode==='ctf'){
-    game.limit=300; game.capGoal=3; game.caps={1:0,2:0}; game.overtime=false; game.flags={}; game.capZ={1:ctfDef.caps[1],2:ctfDef.caps[2]};
-    for(const t of [1,2]){ const h=ctfDef.flags[t]; game.flags[t]={team:t,home:{x:h.x,y:h.y},x:h.x,y:h.y,carrier:null,atHome:true,dropT:0}; }
-    const sp=ctfSpawn(1,0); player=makeEnt(sp.x,sp.y,1,{isPlayer:true,color:TEAMCOL.me,name:'You',face:0,task:'attack'}); ents.push(player); applyClass(player,playerClass,playerGun);
-    const tm=tierMix(9), cm=classMix(9), R1=['attack','defend','defend','escort'], R2=['attack','attack','defend','defend','escort'];
-    for(let i=0;i<9;i++){ const team=i<4?1:2, idx=team===1?i+1:i-4, p=ctfSpawn(team,idx);
-      ents.push(applyClass(makeEnt(p.x,p.y,team,{name:NAMES[i%NAMES.length],sk:tm[i],color:team===1?TEAMCOL.ally:TEAMCOL.foe,face:team===1?0:Math.PI,task:team===1?R1[i]:R2[i-4]}),cm[i])); }
-    scatterDarts(24);
   } else if(mode==='fort'){
     const fx=32*T, fy=21*T;
     game.fort={x:fx,y:fy,hp:FORT_CFG.pointMaxHp,maxHp:FORT_CFG.pointMaxHp,dmg:0,hitFlash:0,
@@ -688,11 +1126,7 @@ function startGame(m,r){
     player=ents.find(e=>e.isPlayer);
     scatterDarts(14);
   }
-  player.qCd=0; player.eCd=0;
-  player.face=Math.atan2(WORLD_H/2-player.y,WORLD_W/2-player.x);
-  cam.x=player.x; cam.y=player.y;
-  state='play'; document.getElementById('menu').style.display='none'; document.getElementById('over').style.display='none';
-  document.getElementById('fortRespawn').style.display='none';
+  bootPlayer();
 }
 // ======================= DEFEND THE FORT HELPERS =======================
 function scatterFortDarts(n){
@@ -902,6 +1336,11 @@ addEventListener('keydown',e=>{
   if(state==='edit'){ edKey(e); return; }
   if(ED.testing&&k==='escape'){ openEditor(true); return; }
   if(state!=='play'){ if(k==='escape'){ showMenu(); } return; }
+  if(k===' ' && tacMode() && player && player.dead){
+    const mates=ents.filter(e=>e!==player&&!e.dead&&e.team===player.team);
+    if(mates.length){ const i=Math.max(0,mates.indexOf(game.spec)); game.spec=mates[(i+1)%mates.length]; }
+    e.preventDefault(); return;
+  }
   if(k==='q') useAbility(player,'q',screenToWorld(mouse.x,mouse.y));
   if(k==='e') useAbility(player,'e',screenToWorld(mouse.x,mouse.y));
   if(e.key==='Shift') tryDash(player,dirFromKeys());
@@ -935,8 +1374,9 @@ function dirFromKeys(){ let x=0,y=0; if(keys.w)y--; if(keys.s)y++; if(keys.a)x--
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.zoom+cam.x, y:(sy-H/2)/cam.zoom+cam.y}; }
 
 // ======================= SOUND EVENTS =======================
-function emit(src,type,x,y){
-  const range={foot:CFG.hearFoot,dash:CFG.hearDash,shot:CFG.hearShot,clack:CFG.hearClack,smoke:CFG.hearSmoke}[type];
+function emit(src,type,x,y,rangeOverride){
+  const range=rangeOverride||{foot:CFG.hearFoot,dash:CFG.hearDash,shot:CFG.hearShot,clack:CFG.hearClack,smoke:CFG.hearSmoke,obj:TAC.objHear}[type];
+  if(!range) return;
   sounds.push({x,y,type,range,t:0,src});
   // audio for the player
   if(player && src!==player){ const d=Math.hypot(x-player.x,y-player.y); if(d<range){ const v=(1-d/range); sfx(type,v*v*(type==='foot'?0.6:1),(x-player.x)/500); } }
@@ -949,7 +1389,7 @@ function emit(src,type,x,y){
 // ======================= ACTIONS =======================
 function spawnDart(s,a,sx,sy,free,normal){
   const spd=CFG.dartSpeed*(normal?1:(s.dartMul||1));
-  const d={x:sx,y:sy,z:12,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,spd,range:CFG.dartRange*(s.dartMul>1?1.5:1),vz:0,a,spin:0,state:'fly',owner:s,travel:0,vanish:s.vanish,free,dmg:s.dmg||1};
+  const d={x:sx,y:sy,z:12,vx:Math.cos(a)*spd,vy:Math.sin(a)*spd,spd,range:CFG.dartRange*(s.dartMul>1?1.5:1),vz:0,a,spin:0,state:'fly',owner:s,travel:0,vanish:s.vanish,free,dmg:s.dmg||1,origin:{x:s.x,y:s.y}};
   darts.push(d); return d;
 }
 // darts leave from the barrel tip (matches the blaster sprite length per class)
@@ -964,6 +1404,7 @@ function quickDrawShot(s){
   const a=s.face+rand(-1,1)*(22.5*Math.PI/180);
   const [sx,sy]=muzzlePos(s);
   if(muzzleOK(s,sx,sy)) spawnDart(s,a,sx,sy,true,true).dmg=1;
+  if(tacMode()) shotFx.push({x:sx,y:sy,a:a,t:0,life:0.16,src:s,team:s.team});
   for(let i=0;i<3;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#ffd166',r:2});
   s.recoil=1; emit(s,'shot',s.x,s.y);
 }
@@ -988,6 +1429,7 @@ function fireRound(s,G,inf){
   for(let i=0;i<4;i++) particles.push({x:sx,y:sy,vx:Math.cos(a+rand(-.7,.7))*rand(60,170),vy:Math.sin(a+rand(-.7,.7))*rand(60,170),t:.25,c:'#fff8',r:2});
   s.recoil=1;
   emit(s,'shot',s.x,s.y);
+  if(tacMode()) shotFx.push({x:sx,y:sy,a:a,t:0,life:0.18,src:s,team:s.team});
 }
 function tryDash(s,dir){
   if(s.dead||s.frozen||s.dashCd>0) return;
@@ -1114,7 +1556,7 @@ function moveEnt(s,mx,my,dt){
     if(Math.random()<.9) particles.push({x:s.x,y:s.y,vx:0,vy:0,t:.22,c:s.color+'55',r:CFG.playerR*.85});
   } else {
     const ml=Math.hypot(mx,my);
-    const sp=CFG.speed*(s.aiming?CFG.aimSpeedMul:1)*(carrying?0.85:1)*s.speedMul*(s.boostT>0?CFG.boostMul:1)*(s.shieldT>0?CFG.shieldMul:1);
+    const sp=CFG.speed*(s.aiming?CFG.aimSpeedMul:1)*(tacMode()&&s.walking&&!s.aiming?TAC.walkMul:1)*(carrying?0.85:1)*s.speedMul*(s.boostT>0?CFG.boostMul:1)*(s.shieldT>0?CFG.shieldMul:1);
     if(s.boostT>0 && ml && Math.random()<.35) particles.push({x:s.x-mx/ml*14+rand(-6,6),y:s.y-my/ml*14+rand(-6,6),vx:-mx/ml*60,vy:-my/ml*60,t:.25,c:'#4cc9f099',r:3});
     const tvx=ml?mx/ml*sp:0, tvy=ml?my/ml*sp:0;
     const k=1-Math.exp(-dt*CFG.accel); s.vx+=(tvx-s.vx)*k; s.vy+=(tvy-s.vy)*k;
@@ -1122,18 +1564,33 @@ function moveEnt(s,mx,my,dt){
   s.x+=s.vx*dt; s.y+=s.vy*dt;
   collideCircle(s,s.radius||CFG.playerR);
   const spd=Math.hypot(s.vx,s.vy);
-  if(spd>120 && s.dashT<=0){ s.stepT-=dt*spd/235; if(s.stepT<=0){ s.stepT=0.36; emit(s,'foot',s.x,s.y); } }
+  if(tacMode()){
+    if(s.dashT<=0 && !s.aiming && spd>(s.walking?36:100)){
+      s.stepT-=dt*(s.walking?0.7:1.25);
+      if(s.stepT<=0){
+        s.stepT=s.walking?0.52:0.32;
+        ripples.push({x:s.x,y:s.y,t:0,life:s.walking?0.9:1.15,max:s.walking?24:56,walk:!!s.walking,obj:false,src:s,team:s.team});
+        emit(s,'foot',s.x,s.y,s.walking?TAC.hearWalk:CFG.hearFoot);
+      }
+    }
+  } else if(spd>120 && s.dashT<=0){ s.stepT-=dt*spd/235; if(s.stepT<=0){ s.stepT=0.36; emit(s,'foot',s.x,s.y); } }
   const target=(s.aiming?CFG.coneLenAim:CFG.coneLenHip)*s.coneMul;
   s.coneLen+=(target-s.coneLen)*(1-Math.exp(-dt*7));
   if(s.flashT>0){ const k=0.5+0.5*(1-s.flashT/CFG.flashTime); s.coneLen=Math.min(s.coneLen,target*k); }
   if(s.ammo<s.mag) for(let i=pickups.length-1;i>=0;i--){ const p=pickups[i];
     if(dist2(p.x,p.y,s.x,s.y)<CFG.pickupR**2){ pickups.splice(i,1); s.ammo++; if(s.isPlayer){ sfx('pickup',0.5,0); popups.push({x:s.x,y:s.y-26,t:.6,txt:'+1 dart',c:'#7bed9f'}); } if(s.ammo>=s.mag) break; } }
+  if(s.locked) clampLocked(s);
 }
 function updatePlayer(dt){
   const s=player;
-  if(s.dead){ if(!s.out){ s.respawnT-=dt; syncFortRespawnUI(); if(s.respawnT<=0) respawn(s); } return; }
+  if(s.dead){
+    if(tacMode()){ pickSpec(); return; }
+    if(!s.out){ s.respawnT-=dt; syncFortRespawnUI(); if(s.respawnT<=0) respawn(s); }
+    return;
+  }
   const mw=screenToWorld(mouse.x,mouse.y); s.face=Math.atan2(mw.y-s.y,mw.x-s.x);
   s.aiming=mouse.r && !s.frozen;
+  s.walking=tacMode() && !s.aiming && !!(keys.c||keys.control);
   const d=dirFromKeys(); moveEnt(s,d.x,d.y,dt);
   if(mouse.l){ mouse.lPressed=!mouse.lHeld; mouse.lHeld=true; shoot(s); } else mouse.lHeld=false;
 }
@@ -1176,6 +1633,7 @@ function updateBot(b,dt){
   if(!foe && !b.lastSeen && lights.length) for(const o of ents){ if(o.dead||!isFoe(b,o)) continue; if(dist2(o.x,o.y,b.x,b.y)<900*900 && isLit(o.x,o.y) && !inSmokeAt(o.x,o.y)){ b.lastSeen={x:o.x,y:o.y,t:1.2}; break; } }
   if(b.heard) { b.heard.t-=dt; if(b.heard.t<=0) b.heard=null; }
   if(b.lastSeen){ b.lastSeen.t-=dt; if(b.lastSeen.t<=0) b.lastSeen=null; }
+  if(tacMode()) botReadClues(b);
   b.aiming=false;
   let mx=0,my=0, face=null, aimTurn=false;
   // ---------- strategic goal ----------
@@ -1199,7 +1657,7 @@ function updateBot(b,dt){
   }
   // ---------- combat ----------
   if(foe){
-    b.seeT+=dt; b.lastSeen={x:foe.x,y:foe.y,t:3};
+    b.seeT+=dt; b.lastSeen={x:foe.x,y:foe.y,t:tacMode()?TAC.ghostTime:3};
     const fa=Math.atan2(foe.y-b.y,foe.x-b.x), d=Math.sqrt(fd); face=fa;
     const carrying=(artifact&&artifact.carrier===b)||!!b.flagC;
     if(!carrying && !b.holdStill){
@@ -1277,30 +1735,16 @@ function roam(b){
   return b.roamGoal;
 }
 function strategicGoal(b){
-  b.holdStill=false;
+  b.holdStill=false; b.walking=false;
   // out of ammo: go get darts (not for seeker; regen)
   if(b.ammo===0 && !b.regen && !(artifact&&artifact.carrier===b) && !b.flagC){ const p=nearestPickup(b, b.task==='hide'?500:1200); if(p) return p; }
   if(mode==='arena'){ const g=sbGoal(b); if(g) return g; if(b.holdStill) return null; }
-  if(b.foe && !(artifact&&artifact.carrier===b) && !b.flagC && b.task!=='hide') return null; // fight in place
-  if(mode==='extract'){
-    const A=artifact;
-    const site=zone[game.atkSite]||zone.B;
-    if(b.team===1){ // attackers: carry to the chosen site (B or C; they sometimes switch)
-      if(A.carrier===b) return {x:site.x,y:site.y,tol:60};
-      if(!A.carrier) return A;
-      const c=A.carrier; return {...safePt({x:c.x+Math.cos(game.time*.5+b.y)*90, y:c.y+Math.sin(game.time*.5+b.x)*90},{x:c.x,y:c.y}), tol:90}; // escort
-    } else {
-      if(!A.home && !A.carrier) return A;                // return the artifact
-      if(A.carrier){ const c=A.carrier, sB=zone.B, sC=zone.C||zone.B; // rotate to the site the carrier is heading for
-        const near=dist2(c.x,c.y,sB.x,sB.y)<dist2(c.x,c.y,sC.x,sC.y)?sB:sC;
-        return b.task==='guard' ? {...safePt({x:(c.x+near.x)/2,y:(c.y+near.y)/2},near),tol:100} : {x:c.x,y:c.y,tol:110}; }
-      if(b.task==='guard'){ // one guard per site, posted on the side facing A
-        const gi=ents.filter(e=>e.team===2&&e.task==='guard').indexOf(b), z=(gi%2===0?zone.B:(zone.C||zone.B)), ang=Math.atan2(zone.A.y-z.y,zone.A.x-z.x)+(gi>1?0.8:0);
-        const post={x:z.x+Math.cos(ang)*120,y:z.y+Math.sin(ang)*120}; if(b.heard&&dist2(b.heard.x,b.heard.y,z.x,z.y)<500*500) return b.heard; return safePt(post,z); }
-      if(b.heard) return b.heard; if(b.lastSeen) return b.lastSeen;
-      return Math.random()<.002? (b.roamGoal=cellC(pick(openCells.filter(c=>c[0]<30)))) : (b.roamGoal||zone.A);
-    }
+  if(b.foe && !(artifact&&artifact.carrier===b) && !b.flagC && b.task!=='hide'){
+    const pushSite=mode==='extract' && b.team===2 && !!game.siteLocked;
+    const pushFlag=mode==='ctf' && game.hold && game.hold.team!==b.team;
+    if(!pushSite && !pushFlag) return null; // fight in place
   }
+  if(mode==='extract') return tacExtractGoal(b);
   if(mode==='hns'){
     if(b.task==='hide'){
       if(!b.hideSpot || (b.foe && b.ammo===0)){
@@ -1331,21 +1775,7 @@ function strategicGoal(b){
     if(b.ammo<b.mag){ const p=nearestPickup(b,400); if(p) return p; }
     return roam(b);
   }
-  if(mode==='ctf'){
-    const my=game.flags[b.team], en=game.flags[3-b.team], cap=game.capZ[b.team];
-    if(b.flagC) return {x:cap.x,y:cap.y,tol:60};
-    const near=(p,r)=>dist2(p.x,p.y,b.x,b.y)<r*r;
-    if(my.carrier && (b.task!=='attack'||near(my.carrier,700))) return {x:my.carrier.x,y:my.carrier.y,tol:110}; // chase our flag
-    if(!my.atHome && !my.carrier && (b.task!=='attack'||near(my,900))) return my;                                  // return it
-    if(en.carrier && b.task!=='defend'){ const c=en.carrier; return {...safePt({x:c.x+Math.cos(game.time*.6+b.y)*90,y:c.y+Math.sin(game.time*.6+b.x)*90},{x:c.x,y:c.y}),tol:90}; } // escort
-    if(b.task==='defend'){ const k=ents.filter(e=>e.team===b.team&&e.task==='defend').indexOf(b), h=my.home;
-      if(b.heard&&near(h,650)) return b.heard; if(b.lastSeen&&dist2(b.lastSeen.x,b.lastSeen.y,h.x,h.y)<500*500) return b.lastSeen;
-      const ang=Math.atan2(WORLD_H/2-h.y,WORLD_W/2-h.x)+(k%2?0.9:-0.9); return safePt({x:h.x+Math.cos(ang)*140,y:h.y+Math.sin(ang)*140},h); }
-    if(b.ammo<b.mag/2){ const p=nearestPickup(b,300); if(p) return p; }
-    if(!en.carrier) return b.task==='escort'&&!near(en,500)?{...safePt({x:(b.x+en.x)/2,y:(b.y+en.y)/2},en),tol:120}:en;
-    if(b.heard) return b.heard; if(b.lastSeen) return b.lastSeen;
-    return roam(b);
-  }
+  if(mode==='ctf') return tacCtfGoal(b);
   if(mode==='fort' && game.fort){
     const F=game.fort;
     if(b.team===2){
@@ -1420,6 +1850,7 @@ function sbGoal(b){ // returns a goal that overrides the default, or null; may s
 }
 
 function update(dt){
+  if(tacMode() && game.roundPhase==='inter'){ updateInter(dt); return; }
   game.time+=dt;
   if(mode==='arena' && game.tags && !game.over){ const a=game.tags[1], b=game.tags[2];
     if(a>=game.tagGoal||b>=game.tagGoal||game.time>=game.limit){
@@ -1430,6 +1861,7 @@ function update(dt){
   const alive=ents.filter(e=>!e.dead);
   for(let i=0;i<alive.length;i++)for(let j=i+1;j<alive.length;j++){ const a=alive[i],b=alive[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),m=(a.radius||CFG.playerR)+(b.radius||CFG.playerR);
     if(d>0&&d<m){ const p=(m-d)/2; a.x-=dx/d*p; a.y-=dy/d*p; b.x+=dx/d*p; b.y+=dy/d*p; } }
+  if(tacMode()) for(const e of ents) if(e.locked) clampLocked(e);
   updateDarts(dt);
   // grenades & smoke
   for(let i=grenades.length-1;i>=0;i--){ const g=grenades[i]; g.t+=dt; const k=Math.min(1,g.t/g.dur);
@@ -1452,6 +1884,12 @@ function update(dt){
   for(let i=particles.length-1;i>=0;i--){ const p=particles[i]; p.t-=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vx*=.9; p.vy*=.9; if(p.t<=0) particles.splice(i,1); }
   for(let i=popups.length-1;i>=0;i--){ const p=popups[i]; p.t-=dt; p.y-=30*dt; if(p.t<=0) popups.splice(i,1); }
   for(let i=sounds.length-1;i>=0;i--){ sounds[i].t+=dt; if(sounds[i].t>0.9) sounds.splice(i,1); }
+  if(tacMode()){
+    for(let i=ripples.length-1;i>=0;i--){ ripples[i].t+=dt; if(ripples[i].t>ripples[i].life) ripples.splice(i,1); }
+    for(let i=marks.length-1;i>=0;i--){ marks[i].t+=dt; if(marks[i].t>marks[i].life) marks.splice(i,1); }
+    for(let i=shotFx.length-1;i>=0;i--){ shotFx[i].t+=dt; if(shotFx[i].t>shotFx[i].life) shotFx.splice(i,1); }
+    updateGhosts(dt);
+  }
   if(game.msgT) game.msgT-=dt;
   if(game.whiteT>0) game.whiteT-=dt;
   for(let i=pings.length-1;i>=0;i--){ pings[i].t-=dt; if(pings[i].t<=0) pings.splice(i,1); }
@@ -1466,9 +1904,10 @@ function update(dt){
   for(const l of lights) if(l.broken>0){ l.broken-=dt; if(l.broken<=0){ l.broken=0.0001; relight(l); } }
   updateMode(dt);
   // camera: smooth follow, clamped so the cone always fits on screen
-  const k=1-Math.exp(-dt*10); cam.x+=(player.x-cam.x)*k; cam.y+=(player.y-cam.y)*k;
-  const ox=cam.x-player.x, oy=cam.y-player.y, ol=Math.hypot(ox,oy); if(ol>CFG.camLag){ cam.x=player.x+ox/ol*CFG.camLag; cam.y=player.y+oy/ol*CFG.camLag; }
-  cam.zoom=Math.min(W,H)/2/(player.coneLen+CFG.camMargin+CFG.camLag);
+  const view=(tacMode()&&player.dead&&game.spec&&!game.spec.dead)?game.spec:player;
+  const k=1-Math.exp(-dt*10); cam.x+=(view.x-cam.x)*k; cam.y+=(view.y-cam.y)*k;
+  const ox=cam.x-view.x, oy=cam.y-view.y, ol=Math.hypot(ox,oy); if(ol>CFG.camLag){ cam.x=view.x+ox/ol*CFG.camLag; cam.y=view.y+oy/ol*CFG.camLag; }
+  cam.zoom=Math.min(W,H)/2/((view.coneLen||CFG.coneLenHip)+CFG.camMargin+CFG.camLag);
 }
 function updateDarts(dt){
   for(let i=darts.length-1;i>=0;i--){
@@ -1480,6 +1919,7 @@ function updateDarts(dt){
         for(const l of lights){ if(l.type!=='wall'||l.broken>0) continue; if(dist2(l.fx,l.fy,d.x,d.y)<16*16){ breakLight(l,d.owner); d.x=px; d.y=py; d.vx=-d.vx; d.vy=-d.vy; bounceOff(d,rand(.2,.3)); break; } }
         if(d.state!=='fly') break;
         if(pointBlocksDart(d.x,d.y)){
+          if(tacMode()&&marks.length<90) marks.push({x:px,y:py,t:0,life:TAC.markTime,ang:Math.atan2(d.vy,d.vx)});
           // reflect off the wall face we crossed
           const hitX=pointBlocksDart(d.x,py), hitY=pointBlocksDart(px,d.y);
           if(hitX&&!hitY) d.vx=-d.vx; else if(hitY&&!hitX) d.vy=-d.vy; else { d.vx=-d.vx; d.vy=-d.vy; }
@@ -1525,18 +1965,7 @@ function updateDarts(dt){
 function bounceOff(d,speedK){ d.state='fall'; d.vx*=speedK; d.vy*=speedK; d.vz=rand(160,240); d.spin=rand(14,26)*(Math.random()<.5?-1:1); }
 function updateMode(dt){
   if(game.over) return;
-  if(mode==='extract'){
-    const A=artifact;
-    game.siteT-=dt; if(game.siteT<=0){ game.siteT=rand(16,28); if(zone.C&&Math.random()<.4) game.atkSite=game.atkSite==='B'?'C':'B'; }
-    if(A.carrier){ A.x=A.carrier.x; A.y=A.carrier.y;
-      for(const k of ['B','C']){ const z=zone[k]; if(z&&dist2(A.x,A.y,z.x,z.y)<z.r**2){ endGame(player.team===1, player.team===1?'You extracted the artifact at '+k+'!':'The attackers extracted the artifact at '+k+'.'); break; } } }
-    else {
-      for(const e of ents){ if(e.dead) continue; if(dist2(e.x,e.y,A.x,A.y)<26*26){
-        if(e.team===1){ A.carrier=e; A.home=false; if(e.isPlayer){ game.msg='You have the artifact! Get it to B or C'; game.msgT=2.5; } break; }
-        else if(!A.home){ A.x=zone.A.x; A.y=zone.A.y; A.home=true; game.msg='Artifact returned to A'; game.msgT=2; break; } } }
-    }
-    if(game.time>=game.limit) endGame(player.team===2, player.team===2?'You held off the attackers!':'Time ran out.');
-  }
+  if(mode==='extract') updateExtract(dt);
   if(mode==='jugg'){
     let best=0; for(const e of ents) best=Math.max(best,e.jpts);
     if(best>=game.goal||game.time>=game.limit){ const top=ents.filter(e=>e.jpts===best), win=player.jpts===best&&top.length===1;
@@ -1544,25 +1973,7 @@ function updateMode(dt){
       else if(top.includes(player)) endGame(false,'Tied for first on '+best+' points with '+top.filter(e=>e!==player).map(e=>e.name).join(', ')+'.','DRAW');
       else endGame(false,top[0].name+' won with '+best+' points. You scored '+player.jpts+'.'); }
   }
-  if(mode==='ctf'){
-    for(const t of [1,2]){ const F=game.flags[t];
-      if(F.carrier){ const c=F.carrier; F.x=c.x; F.y=c.y; const cap=game.capZ[c.team];
-        if(dist2(c.x,c.y,cap.x,cap.y)<cap.r**2){ game.caps[c.team]++; c.flagC=null; F.carrier=null; F.x=F.home.x; F.y=F.home.y; F.atHome=true; F.dropT=0;
-          const mine=c.team===player.team; game.msg=(c===player?'You captured the flag!':mine?c.name+' captured the flag!':'The enemy captured your flag!'); game.msgT=2.5; sfx('pickup',0.7,0);
-          for(let q=0;q<30;q++) particles.push({x:cap.x,y:cap.y,vx:rand(-300,300),vy:rand(-300,300),t:.7,c:c.team===1?'#3b82f6':'#ef4444',r:3});
-          if(game.caps[c.team]>=game.capGoal||game.overtime){ const w=c.team===player.team; endGame(w,(w?'Your team won ':'The enemy won ')+Math.max(game.caps[1],game.caps[2])+' to '+Math.min(game.caps[1],game.caps[2])+'.'); return; } }
-        continue; }
-      if(!F.atHome){ F.dropT+=dt; if(F.dropT>=CFG.flagReturn){ F.x=F.home.x; F.y=F.home.y; F.atHome=true; F.dropT=0; game.msg=(F.team===player.team?'Your':'The enemy')+' flag returned to base'; game.msgT=2; continue; } }
-      for(const e of ents){ if(e.dead||dist2(e.x,e.y,F.x,F.y)>28*28) continue;
-        if(e.team!==F.team){ if(e.flagC) continue; F.carrier=e; F.atHome=false; e.flagC=F; emit(e,'clack',F.x,F.y);
-          game.msg=e===player?'You have the enemy flag! Bring it to your camp':F.team===player.team?'Your flag was taken!':e.name+' has the enemy flag!'; game.msgT=2.5; break; }
-        else if(!F.atHome){ F.x=F.home.x; F.y=F.home.y; F.atHome=true; F.dropT=0; game.msg=(e===player?'You returned':e.team===player.team?e.name+' returned':'The enemy returned')+' '+(F.team===player.team?'your':'their')+' flag'; game.msgT=2; break; } }
-    }
-    if(game.time>=game.limit&&!game.overtime){ const a=game.caps[1], b=game.caps[2];
-      if(a!==b) endGame(a>b,(a>b?'Your team won ':'The enemy won ')+Math.max(a,b)+' to '+Math.min(a,b)+' on time.');
-      else { game.overtime=true; game.msg='SUDDEN DEATH: next capture wins!'; game.msgT=3; } }
-    if(game.overtime&&game.time>=game.limit+120) endGame(false,'No one scored in sudden death. '+game.caps[1]+' to '+game.caps[2]+'.','DRAW');
-  }
+  if(mode==='ctf') updateCtf(dt);
   if(mode==='fort' && game.fort){
     const F=game.fort;
     if(F.hitFlash>0) F.hitFlash=Math.max(0,F.hitFlash-dt);
@@ -1720,6 +2131,7 @@ function drawEnt(c,s){
     c.strokeStyle='#fff'; c.lineWidth=2; c.beginPath(); c.arc(s.x,s.y,26,-2.4,-1.4); c.stroke(); c.globalAlpha=1; }
   if(s.flashT>0){ c.strokeStyle=`rgba(255,250,220,${s.flashT/CFG.flashTime})`; c.lineWidth=2; for(let i=0;i<3;i++){ const a=game.time*4+i*2.1; c.beginPath(); c.arc(s.x+Math.cos(a)*10,s.y-24+Math.sin(a)*4,3,0,7); c.stroke(); } }
   if(s.jugg) drawCrown(c,s.x,s.y-36,1);
+  if(s.locked){ c.strokeStyle='#ff5a36'; c.lineWidth=3; c.beginPath(); c.arc(s.x,s.y,(s.radius||CFG.playerR)+8,0,7); c.stroke(); }
   if(artifact&&artifact.carrier===s){ if(ART.artifact) c.drawImage(ART.artifact,s.x-11,s.y-44+Math.sin(game.time*6)*2,22,22); else { c.fillStyle='#ffd166'; c.beginPath(); c.arc(s.x,s.y-26,7,0,7); c.fill(); } }
 }
 function drawCrown(c,x,y,k){ c.save(); c.translate(x,y); c.scale(k,k); c.fillStyle='#ffd32a'; c.strokeStyle='#7a5200'; c.lineWidth=2;
@@ -1800,6 +2212,7 @@ function drawArtifact(c){
   if(!artifact||artifact.carrier) return; const a=artifact, pulse=1+Math.sin(game.time*5)*0.15;
   const g=c.createRadialGradient(a.x,a.y,0,a.x,a.y,40*pulse); g.addColorStop(0,'rgba(255,209,102,.8)'); g.addColorStop(1,'rgba(255,209,102,0)');
   c.fillStyle=g; c.beginPath(); c.arc(a.x,a.y,40*pulse,0,7); c.fill();
+  if(tacMode()&&mode==='extract'&&!a.home){ c.fillStyle='#fff'; c.font=`bold ${14/cam.zoom}px system-ui`; c.textAlign='center'; c.fillText('DROPPED',a.x,a.y+30); }
   if(ART.artifact){ const bob=Math.sin(game.time*3)*3; c.fillStyle='rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(a.x+4,a.y+16,14,5,0,0,7); c.fill();
     c.save(); c.translate(a.x,a.y-4+bob); c.rotate(Math.sin(game.time*2)*0.15); c.drawImage(ART.artifact,-17,-17,34,34); c.restore(); return; }
   c.save(); c.translate(a.x,a.y); c.rotate(game.time); c.fillStyle='#ffd166'; c.strokeStyle='#b8860b'; c.lineWidth=3;
@@ -1817,16 +2230,106 @@ function placeLabel(x,y,w,h,dir){
   labelBoxes.push({x,y:ty,w,h});
   return ty;
 }
+function drawTacClues(c){
+  for(const rp of ripples){
+    const k=Math.min(1,rp.t/rp.life), a=(1-k)*(rp.obj?1:rp.walk?0.7:0.95);
+    const rad=6+rp.max*k;
+    c.beginPath(); c.arc(rp.x,rp.y,rad,0,7);
+    c.strokeStyle=rp.obj?`rgba(120,70,0,${a})`:`rgba(12,10,8,${a*0.8})`;
+    c.lineWidth=rp.obj?6:rp.walk?3:5; c.stroke();
+    c.beginPath(); c.arc(rp.x,rp.y,rad,0,7);
+    c.strokeStyle=rp.obj?`rgba(255,210,70,${a})`:`rgba(255,255,255,${a})`;
+    c.lineWidth=rp.obj?3:rp.walk?1.4:2.4; c.stroke();
+  }
+  for(const m of marks){
+    c.save(); c.translate(m.x,m.y); c.rotate(m.ang||0); c.globalAlpha=Math.max(0,1-m.t/m.life)*0.9;
+    c.fillStyle='#ff8a3d'; c.beginPath(); c.ellipse(0,0,8,4.2,0,0,7); c.fill();
+    c.fillStyle='#4a2412'; c.beginPath(); c.arc(0,0,2.1,0,7); c.fill(); c.restore();
+  }
+  for(const f of shotFx){
+    const a=Math.max(0,1-f.t/f.life);
+    c.save(); c.translate(f.x,f.y); c.rotate(f.a||0);
+    const g=c.createRadialGradient(0,0,0,0,0,36);
+    g.addColorStop(0,`rgba(255,250,220,${a})`); g.addColorStop(1,'rgba(255,170,40,0)');
+    c.fillStyle=g; c.beginPath(); c.arc(0,0,36,0,7); c.fill();
+    c.fillStyle=`rgba(255,255,255,${a})`; c.fillRect(4,-3,26,6); c.restore();
+  }
+  for(const d of darts) if(d.state==='fly'&&d.origin){
+    c.strokeStyle='rgba(255,214,120,.8)'; c.lineWidth=2.5;
+    c.beginPath(); c.moveTo(d.origin.x,d.origin.y); c.lineTo(d.x,d.y); c.stroke();
+  }
+}
+function drawGhosts(c){
+  for(const g of ghosts){
+    if(g.live||g.t<=0) continue;
+    c.save(); c.globalAlpha=Math.max(0,g.t/TAC.ghostTime)*0.85;
+    c.strokeStyle='#ffd2c4'; c.lineWidth=Math.max(2,2.2/cam.zoom); c.setLineDash([5,4]);
+    c.beginPath(); c.arc(g.x,g.y,18,0,7); c.stroke(); c.setLineDash([]);
+    c.fillStyle='#ffe6dc'; c.font=`bold ${13/cam.zoom}px system-ui`; c.textAlign='center'; c.textBaseline='middle';
+    c.fillText('SEEN',g.x,g.y); c.restore();
+  }
+}
+function drawTacSites(c){
+  c.save(); c.textAlign='center'; c.textBaseline='middle';
+  const lw=n=>Math.max(n, n*0.65/Math.max(0.35,cam.zoom));
+  if(mode==='extract'){
+    for(const k of ['A','B','C']){
+      const z=zone[k]; if(!z) continue;
+      const locked=game.siteLocked===k;
+      c.beginPath(); c.arc(z.x,z.y,z.r,0,7);
+      c.fillStyle=locked?'rgba(255,70,40,.24)':k==='A'?'rgba(255,209,102,.14)':(game.atkSite===k?'rgba(123,237,159,.16)':'rgba(255,255,255,.06)');
+      c.fill();
+      c.lineWidth=lw(locked?7:4); c.strokeStyle=locked?'#ff5a36':ZONECOL[k];
+      c.setLineDash(locked?[]:[14,9]); c.stroke(); c.setLineDash([]);
+      if(locked&&game.hold){
+        const frac=clamp(game.hold.t/TAC.holdTime,0,1);
+        c.strokeStyle='#fff'; c.lineWidth=lw(5);
+        c.beginPath(); c.arc(z.x,z.y,z.r+16,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); c.stroke();
+        c.fillStyle='#fff'; c.font=`bold ${26/cam.zoom}px system-ui`;
+        c.fillText(Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s', z.x, z.y-10/cam.zoom);
+        c.fillStyle='#ffd0c4'; c.font=`bold ${14/cam.zoom}px system-ui`;
+        c.fillText('LOCKED — NO EXIT', z.x, z.y+16/cam.zoom);
+      } else {
+        c.fillStyle=ZONECOL[k]; c.font=`bold ${22/cam.zoom}px system-ui`;
+        c.fillText(k==='A'?'A  ARTIFACT':'SITE '+k, z.x, z.y);
+      }
+    }
+  }
+  if(mode==='ctf'&&game.capZ){
+    for(const t of [1,2]){
+      const cap=game.capZ[t]; if(!cap) continue;
+      const mine=t===player.team, holding=game.hold&&game.hold.team===t;
+      c.beginPath(); c.arc(cap.x,cap.y,cap.r,0,7);
+      c.fillStyle=holding?'rgba(255,209,102,.22)':mine?'rgba(123,237,159,.18)':'rgba(255,90,70,.14)';
+      c.fill();
+      c.lineWidth=lw(holding?7:4); c.setLineDash(holding?[]:[14,8]);
+      c.strokeStyle=mine?'#7bed9f':'#ff6b6b'; c.stroke(); c.setLineDash([]);
+      if(holding){
+        const frac=clamp(game.hold.t/TAC.holdTime,0,1);
+        c.strokeStyle='#fff'; c.lineWidth=lw(5);
+        c.beginPath(); c.arc(cap.x,cap.y,cap.r+14,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); c.stroke();
+        c.fillStyle='#fff'; c.font=`bold ${20/cam.zoom}px system-ui`;
+        c.fillText((game.hold.running?'HOLD ':'PAUSED ')+Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s', cap.x, cap.y);
+      } else {
+        c.fillStyle='#fff'; c.font=`bold ${16/cam.zoom}px system-ui`;
+        c.fillText(mine?'YOUR CAMP':'ENEMY CAMP', cap.x, cap.y);
+      }
+    }
+  }
+  c.restore();
+}
 function render(){
   labelBoxes.length=0;
   ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle='#05050c'; ctx.fillRect(0,0,W,H);
   if(!player) return;
   const p=player;
+  const view=(tacMode()&&p.dead&&game.spec&&!game.spec.dead)?game.spec:p;
+  const speccing=view!==p;
   camXf(ctx,DPR); ctx.drawImage(floorC,0,0);
   const blind = mode==='hns' && game.hidePhase>0 && p.team===1;
-  let polyF=null, polyW=null, len=p.coneLen;
-  const inSmoke=smokes.some(s=>dist2(s.x,s.y,p.x,p.y)<(s.r*.8)**2);
-  if(!p.dead && !blind){ polyF=visionPoly(p.x,p.y,p.face,len,CFG.coneAngle/2,true); polyW=visionPoly(p.x,p.y,p.face,len,CFG.coneAngle/2,false); }
+  let polyF=null, polyW=null, len=view.coneLen||CFG.coneLenHip;
+  const inSmoke=smokes.some(s=>dist2(s.x,s.y,view.x,view.y)<(s.r*.8)**2);
+  if(!view.dead && !blind){ polyF=visionPoly(view.x,view.y,view.face,len,CFG.coneAngle/2,true); polyW=visionPoly(view.x,view.y,view.face,len,CFG.coneAngle/2,false); }
   const exF=[], exW=[];
   // team devices: scanners and boosters see over short cover
   if(!blind) for(const [arr,L,tall] of [[scanners,CFG.coneLenHip/2,true],[boosters,CFG.boosterView,true]]) for(const sc of arr){ if(sc.team!==p.team) continue;
@@ -1841,15 +2344,16 @@ function render(){
     exF.push({x:F.x,y:F.y,len:FL,poly:visionPoly(F.x,F.y,0,FL,Math.PI,true,false).slice(1)});
     exW.push({x:F.x,y:F.y,len:FL,poly:visionPoly(F.x,F.y,0,FL,Math.PI,false,false).slice(1)});
   }
-  if(!blind && mode!=='hns') for(const a of ents){ if(a===p||a.dead||isFoe(a,p)) continue; const L=a.coneLen;
+  if(!blind && mode!=='hns' && !speccing) for(const a of ents){ if(a===p||a.dead||isFoe(a,p)) continue; const L=a.coneLen;
     exF.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,true)});
     exW.push({x:a.x,y:a.y,len:L,poly:visionPoly(a.x,a.y,a.face,L,CFG.coneAngle/2,false)}); }
-  buildMask(maskA,mactx,blurC,bctx,polyF,len,p,exF);
-  buildMask(maskB,mbctx,blurW,bwctx,polyW,len,p,exW);
+  buildMask(maskA,mactx,blurC,bctx,polyF,len,view,exF);
+  buildMask(maskB,mbctx,blurW,bwctx,polyW,len,view,exW);
   const fullW=W*DPR, fullH=H*DPR;
   // --- dynamic layer (masked by vision incl. smoke)
   yctx.setTransform(1,0,0,1,0,0); yctx.globalCompositeOperation='source-over'; yctx.clearRect(0,0,fullW,fullH);
   camXf(yctx,DPR);
+  if(tacMode()) drawTacClues(yctx);
   for(const pk of pickups) drawDart(yctx,pk.x,pk.y,0,pk.a,false);
   for(const pt of particles){ yctx.globalAlpha=clamp(pt.t*4,0,1); yctx.fillStyle=pt.c; yctx.beginPath(); yctx.arc(pt.x,pt.y,pt.r,0,7); yctx.fill(); } yctx.globalAlpha=1;
   for(const e of ents) if(!e.dead && e!==p && isFoe(e,p)){ drawEnt(yctx,e); drawHpPips(yctx,e); }
@@ -1880,6 +2384,7 @@ function render(){
   camXf(ctx,DPR);
   for(const l of lights) if(l.fx>vx0&&l.fx<vx1&&l.fy>vy0&&l.fy<vy1) drawLight(ctx,l);
   drawFortPoint(ctx);
+  if(tacMode()){ drawTacSites(ctx); drawGhosts(ctx); }
   drawArtifact(ctx);
   for(const sc of scanners) if(sc.team===p.team) drawScanner(ctx,sc);
   for(const c of cares) if(c.team===p.team) drawCare(ctx,c);
@@ -1902,14 +2407,16 @@ function ringMarker(cx,cy,ang,r,color,size,alpha){
 }
 function drawHUD(inSmoke,blind){
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  const p=player, z=cam.zoom, psx=(p.x-cam.x)*z+W/2, psy=(p.y-cam.y)*z+H/2;
-  // ---- sound indicators around the player
+  const p=player, z=cam.zoom;
+  const ear=(tacMode()&&p.dead&&game.spec&&!game.spec.dead)?game.spec:p;
+  const psx=(ear.x-cam.x)*z+W/2, psy=(ear.y-cam.y)*z+H/2;
+  // ---- sound indicators around the player (or the teammate being watched)
   for(const s of sounds){
-    if(s.src===p || (s.src && !isFoe(s.src,p))) continue;
-    const d=Math.hypot(s.x-p.x,s.y-p.y); if(d>s.range||d<30) continue;
-    const ang=Math.atan2(s.y-p.y,s.x-p.x), fade=(1-s.t/0.9)*(0.35+0.65*(1-d/s.range));
-    const col={foot:'255,255,255',dash:'200,240,255',shot:'255,140,50',clack:'255,230,150',smoke:'190,190,200'}[s.type];
-    const wid={foot:.22,dash:.32,shot:.45,clack:.18,smoke:.5}[s.type], R=CFG.playerR*z+34+s.t*14;
+    if(s.src===ear || (s.src && !isFoe(s.src,ear))) continue;
+    const d=Math.hypot(s.x-ear.x,s.y-ear.y); if(d>s.range||d<30) continue;
+    const ang=Math.atan2(s.y-ear.y,s.x-ear.x), fade=(1-s.t/0.9)*(0.35+0.65*(1-d/s.range));
+    const col={foot:'255,255,255',dash:'200,240,255',shot:'255,140,50',clack:'255,230,150',smoke:'190,190,200',obj:'255,209,102'}[s.type]||'255,255,255';
+    const wid={foot:.22,dash:.32,shot:.45,clack:.18,smoke:.5,obj:.55}[s.type]||.3, R=CFG.playerR*z+34+s.t*14;
     ctx.strokeStyle=`rgba(${col},${fade})`; ctx.lineWidth=s.type==='shot'?6:s.type==='foot'?3:4; ctx.lineCap='round';
     ctx.beginPath(); ctx.arc(psx,psy,R,ang-wid/2,ang+wid/2); ctx.stroke();
     if(s.type==='shot'){ ctx.beginPath(); ctx.arc(psx,psy,R+9,ang-wid/3,ang+wid/3); ctx.stroke(); }
@@ -1920,17 +2427,19 @@ function drawHUD(inSmoke,blind){
     if(!A.carrier || A.carrier!==p) tgt.push([A.x,A.y,'#ffd166']);
     if(p.team===1 || A.carrier){ tgt.push([zone.B.x,zone.B.y,'#7bed9f']); if(zone.C) tgt.push([zone.C.x,zone.C.y,'#4cc9f0']); }
     for(const [x,y,c] of tgt){ const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue;
-      ringMarker(psx,psy,Math.atan2(y-p.y,x-p.x),CFG.playerR*z+70,c,10,.9); }
+      ringMarker(psx,psy,Math.atan2(y-ear.y,x-ear.x),CFG.playerR*z+70,c,10,.9); }
   }
   if(mode==='jugg'){ const J=ents.find(e=>e.jugg); if(J&&J!==p&&!J.dead){ const sx=(J.x-cam.x)*z+W/2, sy=(J.y-cam.y)*z+H/2, ang=Math.atan2(J.y-p.y,J.x-p.x);
       ringMarker(psx,psy,ang,CFG.playerR*z+70,'#ffd32a',12,.95); if(!(sx>20&&sx<W-20&&sy>20&&sy<H-20)){ const ex=clamp(sx,30,W-30), ey=clamp(sy,70,H-110); drawCrown(ctx,ex,ey,1.1); } } }
   if(mode==='ctf'&&game.flags){ const my=game.flags[p.team], en=game.flags[3-p.team], tgt=[];
     if(!my.atHome) tgt.push([my.x,my.y,'#3b82f6']); if(en.carrier!==p) tgt.push([en.x,en.y,'#ef4444']); if(p.flagC) tgt.push([game.capZ[p.team].x,game.capZ[p.team].y,'#7bed9f']);
-    for(const [x,y,c] of tgt){ const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue; ringMarker(psx,psy,Math.atan2(y-p.y,x-p.x),CFG.playerR*z+70,c,11,.9); } }
+    for(const [x,y,c] of tgt){ const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue; ringMarker(psx,psy,Math.atan2(y-ear.y,x-ear.x),CFG.playerR*z+70,c,11,.9); } }
   // ---- crosshair
+  if(!p.dead){
   const spread=(p.aiming?CFG.spreadAim:CFG.spreadHip)*(gunOf(p).acc||1), mw=screenToWorld(mouse.x,mouse.y), md=Math.hypot(mw.x-p.x,mw.y-p.y);
   const gap=Math.max(4,Math.tan(spread)*md*z); ctx.strokeStyle=p.ammo>0?'#fff':'#ff4757'; ctx.lineWidth=2; ctx.lineCap='butt'; ctx.beginPath();
   for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){ ctx.moveTo(mouse.x+dx*gap,mouse.y+dy*gap); ctx.lineTo(mouse.x+dx*(gap+8),mouse.y+dy*(gap+8)); } ctx.stroke();
+  }
   // ---- ammo / hp
   const bx=24, by=H-70, pipW=p.mag>10?13:p.mag>5?20:34;
   ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,bx-10,by-34,Math.max(270,p.mag*pipW+110),90,14); ctx.fill();
@@ -1949,24 +2458,36 @@ function drawHUD(inSmoke,blind){
     ctx.font='bold 11px system-ui'; ctx.fillStyle='#ffb21e'; ctx.fillText(key,x,H-16); };
   const PC=CLASSES[p.cls];
   cd(W-230,'DASH','SHIFT',p.dashCd,CFG.dashCd); cd(W-150,ABIL[p.q]||'Q','Q',p.qCd,(QS[p.q]||{cd:10}).cd,p.q); cd(W-70,ABIL[PC.e],'E',p.eCd,PC.eCd,PC.e);
-  const act=[]; if(p.boostT>0) act.push(`BOOST ${p.boostT.toFixed(1)}s`); if(p.shieldT>0) act.push(`SHIELD ${p.shieldT.toFixed(1)}s`); if(p.flashT>0) act.push('FLASHED!'); if(p.scanPulses>0) act.push('SCANNING'); if(p.qdShots>0) act.push('QUICK DRAW!'); if(p.burstLeft>0) act.push('BURST'); if(p.infT>0) act.push('INFINITE AMMO '+p.infT.toFixed(1)+'s'); if(p.boosted) act.push('BOOSTED'); if(p.flagC) act.push('CARRYING FLAG'); if(p.jugg) act.push('JUGGERNAUT');
+  const act=[]; if(p.boostT>0) act.push(`BOOST ${p.boostT.toFixed(1)}s`); if(p.shieldT>0) act.push(`SHIELD ${p.shieldT.toFixed(1)}s`); if(p.flashT>0) act.push('FLASHED!'); if(p.scanPulses>0) act.push('SCANNING'); if(p.qdShots>0) act.push('QUICK DRAW!'); if(p.burstLeft>0) act.push('BURST'); if(p.infT>0) act.push('INFINITE AMMO '+p.infT.toFixed(1)+'s'); if(p.boosted) act.push('BOOSTED'); if(p.flagC) act.push('CARRYING FLAG'); if(p.jugg) act.push('JUGGERNAUT'); if(p.walking) act.push('WALKING');
   if(act.length){ ctx.fillStyle='#a8ecff'; ctx.textAlign='center'; ctx.font='bold 14px system-ui'; ctx.fillText(act.join('   '),W/2,H-70); }
   // ---- mode status
   ctx.textAlign='center'; ctx.font='bold 17px system-ui';
   const mmss=t=>{ t=Math.max(0,Math.ceil(t)); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; };
   let status='';
   if(mode==='arena') status=`ARENA 5v5   ${mmss(game.limit-game.time)}   Your team ${game.tags[1]}  vs  ${game.tags[2]}   (first to ${game.tagGoal})   Your tags ${game.score}`;
-  if(mode==='extract'){ const A=artifact; const st=A.carrier?(A.carrier.team===p.team?(A.carrier===p?'YOU HAVE IT':'ALLY HAS IT'):'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
-    status=`${p.team===1?'ATTACK':'DEFEND'}   ${mmss(game.limit-game.time)}   Artifact: ${st}`; }
+  if(mode==='extract'){ const A=artifact; const st=A.carrier?(A.carrier===p?'YOU HAVE IT':A.carrier.team===p.team?'ALLY HAS IT':'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
+    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
+    const site=game.siteLocked?('SITE '+game.siteLocked+' LOCKED'):('sites B/C · call '+(game.atkSite||'?'));
+    status=`R${game.round} ${p.team===1?'ATTACK':'DEFEND'}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  ${site}  Artifact ${st}`; }
   if(mode==='hns'){ const left=ents.filter(e=>e.team===2&&!e.out).length, sk=ents.find(e=>e.team===1);
     status = game.hidePhase>0 ? `${p.team===1?'SEEKER':'HIDER'}   Hiding... ${Math.ceil(game.hidePhase)}s` : `${p.team===1?'SEEKER':'HIDER'}   ${mmss(game.limit-(game.time-15))}   Hiders ${left}/10   Seeker lives ${sk.lives}`; }
   if(mode==='jugg'){ const J=ents.find(e=>e.jugg); status=(p.jugg?'YOU ARE THE JUGGERNAUT':'JUGGERNAUT')+'   '+mmss(game.limit-game.time)+'   Your points '+p.jpts+'   (first to '+game.goal+')'+(J&&!p.jugg?'   Juggernaut: '+J.name:''); }
-  if(mode==='ctf'){ const st=F=>F.carrier?(F.carrier===p?'YOU HAVE IT':'TAKEN'):F.atHome?'HOME':'DROPPED'; const my=game.flags[p.team], en=game.flags[3-p.team];
-    status=(game.overtime?'SUDDEN DEATH':'CTF '+mmss(game.limit-game.time))+'   Blue '+game.caps[1]+' - '+game.caps[2]+' Red (first to '+game.capGoal+')   Your flag: '+st(my)+'   Enemy flag: '+st(en); }
+  if(mode==='ctf'){ const st=F=>F.carrier?(F.carrier===p?'YOU HAVE IT':F.carrier.team===p.team?'YOUR TEAM':'ENEMY'):F.atHome?'HOME':'DROPPED'; const my=game.flags[p.team], en=game.flags[3-p.team];
+    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
+    status=`CTF R${game.round}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  Your flag ${st(my)}  Enemy flag ${st(en)}`; }
   if(mode==='fort' && game.fort){ const F=game.fort, left=ents.filter(e=>e.team===2&&!e.dead).length;
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   { const bw=Math.max(400,ctx.measureText(status).width+40); ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,W/2-bw/2,10,bw,40,12); ctx.fill(); }
   ctx.fillStyle='#ffd32a'; ctx.fillText(status,W/2,36);
+  if(tacMode()&&game.hold&&game.roundPhase==='play'){
+    const left=Math.max(0,TAC.holdTime-game.hold.t).toFixed(1);
+    const txt=game.hold.running?('HOLD '+left+'s'):('HOLD PAUSED '+left+'s');
+    ctx.font='bold 30px system-ui';
+    const tw=ctx.measureText(txt).width+52;
+    ctx.fillStyle=game.hold.running?'rgba(255,72,28,.94)':'rgba(24,24,24,.9)';
+    roundRect(ctx,W/2-tw/2,52,tw,42,12); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(txt,W/2,81);
+  }
   if(mode==='fort' && game.fort){
     const defs=ents.filter(e=>e.team===1), x0=W-218, y0=62;
     ctx.fillStyle='rgba(0,0,0,.58)'; roundRect(ctx,x0,y0,204,24+defs.length*22,10); ctx.fill();
@@ -1987,16 +2508,32 @@ function drawHUD(inSmoke,blind){
     const x0=W-200, y0=62; ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,x0,y0,186,24+rows.length*20,10); ctx.fill(); ctx.textAlign='left'; ctx.font='bold 12px system-ui'; ctx.fillStyle='#ffd166'; ctx.fillText('SCORE (Juggernaut tags)',x0+10,y0+17);
     rows.forEach((e,i)=>{ const y=y0+38+i*20; if(e.jugg) drawCrown(ctx,x0+16,y-4,0.6); ctx.fillStyle=e===p?'#4cc9f0':e.jugg?'#ffd32a':'#fff'; ctx.font=(e===p?'bold ':'')+'13px system-ui'; ctx.fillText(e.name,x0+30,y); ctx.textAlign='right'; ctx.fillText(String(e.jpts),x0+176,y); ctx.textAlign='left'; });
     ctx.textAlign='center'; }
-  ctx.textAlign='right'; ctx.fillStyle='#fff8'; ctx.font='12px system-ui'; ctx.fillText('WASD · LMB shoot · RMB aim · Shift dash · Q/E abilities · R restart · Esc menu',W-14,H-100);
+  ctx.textAlign='right'; ctx.fillStyle='#fff8'; ctx.font='12px system-ui';
+  ctx.fillText(tacMode()?'WASD · C/Ctrl walk · LMB shoot · RMB aim · Shift dash · Q/E · Space spectate · R restart · Esc':'WASD · LMB shoot · RMB aim · Shift dash · Q/E abilities · R restart · Esc menu',W-14,H-100);
   ctx.textAlign='center';
-  if(game.msgT>0){ ctx.globalAlpha=Math.min(1,game.msgT); ctx.fillStyle='#fff'; ctx.font='bold 22px system-ui'; ctx.fillText(game.msg,W/2,90); ctx.globalAlpha=1; }
-  if(p.aiming){ ctx.fillStyle='#fff8'; ctx.font='bold 13px system-ui'; ctx.fillText('AIMING (silent steps)',W/2,H-24); }
+  if(tacMode()&&game.roundPhase==='inter'){
+    ctx.fillStyle='rgba(0,0,0,.58)'; ctx.fillRect(0,H/2-84,W,140);
+    ctx.fillStyle='#fff'; ctx.font='bold 34px system-ui'; ctx.fillText(game.msg||'',W/2,H/2-18);
+    ctx.font='18px system-ui';
+    ctx.fillText(game.matchOver?'':('Next round in '+Math.max(0,game.phaseT).toFixed(1)+'s'+(game.round===3?' — sides swap next':'')),W/2,H/2+24);
+  } else if(game.msgT>0){ ctx.globalAlpha=Math.min(1,game.msgT); ctx.fillStyle='#fff'; ctx.font='bold 22px system-ui'; ctx.fillText(game.msg,W/2,(tacMode()&&game.hold)?128:90); ctx.globalAlpha=1; }
+  if(p.walking&&!p.dead){ ctx.fillStyle='#fff8'; ctx.font='bold 13px system-ui'; ctx.fillText('WALKING — small quiet footsteps (C or Ctrl)',W/2,H-24); }
+  else if(p.aiming){ ctx.fillStyle='#fff8'; ctx.font='bold 13px system-ui'; ctx.fillText('AIMING (silent steps)',W/2,H-24); }
   if(inSmoke){ ctx.fillStyle='#dfe6e9'; ctx.font='bold 15px system-ui'; ctx.fillText('IN SMOKE',W/2,72); }
   if(p.ammo===0&&!p.dead&&!p.vanish){ ctx.fillStyle='#ff6b6b'; ctx.font='bold 17px system-ui'; ctx.fillText('OUT OF DARTS, pick some up!',W/2,H/2+80); }
   if(blind){ ctx.fillStyle='#fff'; ctx.font='bold 34px system-ui'; ctx.fillText(`Hiders are hiding... ${Math.ceil(game.hidePhase)}`,W/2,H/2-60); ctx.font='16px system-ui'; ctx.fillText('Eyes closed! Listen for footsteps once you start.',W/2,H/2-30); }
   if(mode==='hns'&&game.hidePhase>0&&p.team===2){ ctx.fillStyle='#fff'; ctx.font='bold 26px system-ui'; ctx.fillText(`HIDE! ${Math.ceil(game.hidePhase)}s`,W/2,110); ctx.font='14px system-ui'; ctx.fillText('Standing still or aiming makes no sound.',W/2,132); }
-  if(p.dead&&!game.over&&mode!=='fort'){ ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.font='bold 36px system-ui'; ctx.fillText('TAGGED OUT',W/2,H/2-10);
-    if(!p.out){ ctx.font='18px system-ui'; ctx.fillText(`Back in ${Math.max(0,p.respawnT).toFixed(1)}s`,W/2,H/2+22); } }
+  if(p.dead&&!game.over&&mode!=='fort'){
+    if(tacMode()){
+      const who=game.spec&&!game.spec.dead?(game.spec.team===p.team?game.spec.name:'the fight'):'nobody';
+      ctx.fillStyle='rgba(0,0,0,.66)'; roundRect(ctx,W/2-390,H-172,780,46,12); ctx.fill();
+      ctx.fillStyle='#fff'; ctx.font='bold 16px system-ui'; ctx.textAlign='center';
+      ctx.fillText('TAGGED OUT — one life this round. Watching '+who+'    ·    Space: next teammate',W/2,H-142);
+    } else {
+      ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(0,0,W,H); ctx.fillStyle='#fff'; ctx.font='bold 36px system-ui'; ctx.textAlign='center'; ctx.fillText('TAGGED OUT',W/2,H/2-10);
+      if(!p.out){ ctx.font='18px system-ui'; ctx.fillText(`Back in ${Math.max(0,p.respawnT).toFixed(1)}s`,W/2,H/2+22); }
+    }
+  }
 }
 
 // ======================= MAP EDITOR =======================
