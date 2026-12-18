@@ -1045,7 +1045,9 @@ function updateCtf(dt){
       game.hold={team:active.team,flag:active.flag,t:0,running:true,tick:1.7};
       const cap=game.capZ[active.team];
       objPing(cap.x,cap.y,ents.find(e=>e.team===active.team&&!e.dead)||null);
-      game.msg=(active.team===player.team?'Your team brought the flag into your camp.':'The enemy brought your flag into their camp.')+' Hold it there for 10 seconds.';
+      game.msg=active.team===player.team
+        ?'Your team brought the flag into your camp. Hold it there for 10 seconds.'
+        :'The enemy brought your flag into their camp. Stop them before the 10 seconds run out.';
       game.msgT=2.4;
     }
     game.hold.running=true; game.hold.t+=dt; game.hold.tick-=dt;
@@ -2258,6 +2260,30 @@ function placeLabel(x,y,w,h,dir){
   labelBoxes.push({x,y:ty,w,h});
   return ty;
 }
+function nameHits(x,y,w,h){
+  if(labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+4 && y<b.y+b.h+3 && y+h+3>b.y)) return true;
+  const cx=x, cy=y+h*0.5;
+  for(const o of ents){
+    if(o.dead) continue;
+    const rr=(o.radius||CFG.playerR)+3;
+    const nx=Math.max(x-w/2, Math.min(o.x, x+w/2));
+    const ny=Math.max(y, Math.min(o.y, y+h));
+    if(dist2(nx,ny,o.x,o.y)<rr*rr) return true;
+  }
+  return false;
+}
+function placeName(e,text){
+  const w=ctx.measureText(text).width+12, h=16/cam.zoom, R=(e.radius||CFG.playerR)+10;
+  const spots=[[0,R],[0,-(R+h)],[R+w*0.35,4],[-R-w*0.35,4],[R*0.9,R*0.85],[-R*0.9,R*0.85],[R*0.9,-(R*0.7)],[-R*0.9,-(R*0.7)]];
+  for(const [ox,oy] of spots){
+    const x=e.x+ox, y=e.y+oy;
+    if(!nameHits(x,y,w,h)){ labelBoxes.push({x,y,w,h}); return {x,y,w,h}; }
+  }
+  let y=e.y+R, n=0;
+  while(n<8 && nameHits(e.x,y,w,h)){ y+=h+5; n++; }
+  labelBoxes.push({x:e.x,y,w,h});
+  return {x:e.x,y,w,h};
+}
 function drawTacClues(c){
   for(const rp of ripples){
     const k=Math.min(1,rp.t/rp.life), a=(1-k)*(rp.obj?1:rp.walk?0.7:0.95);
@@ -2327,28 +2353,26 @@ function drawTacSites(c){
       const cap=game.capZ[t]; if(!cap) continue;
       const mine=t===player.team, holding=game.hold&&game.hold.team===t;
       c.beginPath(); c.arc(cap.x,cap.y,cap.r,0,7);
-      c.fillStyle=holding?'rgba(255,209,102,.18)':mine?'rgba(123,237,159,.14)':'rgba(255,90,70,.12)';
+      c.fillStyle=mine?'rgba(46,204,113,.42)':'rgba(231,76,60,.42)';
       c.fill();
-      c.lineWidth=lw(holding?3:2.2); c.setLineDash(holding?[]:[14,8]);
-      c.strokeStyle=mine?'#7bed9f':'#ff6b6b'; c.stroke(); c.setLineDash([]);
+      c.lineWidth=lw(holding?3.2:2.6); c.setLineDash(holding?[]:[14,8]);
+      c.strokeStyle=mine?'#2ecc71':'#e74c3c'; c.stroke(); c.setLineDash([]);
       if(holding){
         const frac=clamp(game.hold.t/TAC.holdTime,0,1);
         c.strokeStyle='#fff'; c.lineWidth=lw(1.5);
         c.beginPath(); c.arc(cap.x,cap.y,cap.r,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); c.stroke();
       }
       const showHold=holding&&game.roundPhase==='play';
-      const campY=cap.y-cap.r-32/cam.zoom;
-      c.fillStyle='#fff'; c.font=`bold ${16/cam.zoom}px system-ui`;
-      const campLab=mine?'YOUR CAMP':'ENEMY CAMP';
-      c.fillText(campLab, cap.x, campY);
-      let top=campY;
-      if(showHold){
-        const left=Math.max(0,TAC.holdTime-game.hold.t).toFixed(1);
-        const holdLab=(game.hold.running?'HOLD ':'PAUSED ')+left+'s';
-        top=campY-22/cam.zoom;
-        c.fillText(holdLab, cap.x, top);
-      }
-      labelBoxes.push({x:cap.x,y:top-12/cam.zoom,w:140/cam.zoom,h:(campY-top)+28/cam.zoom});
+      const campY=cap.y-cap.r-70/cam.zoom;
+      const lines=[mine?'YOUR CAMP':'ENEMY CAMP'];
+      if(showHold) lines.unshift((game.hold.running?'HOLD ':'PAUSED ')+Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s');
+      c.font=`bold ${16/cam.zoom}px system-ui`;
+      const lh=22/cam.zoom, w=Math.max(...lines.map(t=>c.measureText(t).width))+18/cam.zoom, h=lh*lines.length+8/cam.zoom;
+      const top=campY-(lines.length-1)*lh;
+      c.fillStyle='rgba(8,10,14,.92)'; roundRect(c, cap.x-w/2, top-lh*0.65, w, h, 8/cam.zoom); c.fill();
+      c.fillStyle='#fff';
+      lines.forEach((t,i)=>c.fillText(t, cap.x, top+i*lh));
+      labelBoxes.push({x:cap.x,y:top-lh*0.65,w,h});
     }
   }
   c.restore();
@@ -2426,11 +2450,15 @@ function render(){
   for(const c of cares) if(c.team===p.team) drawCare(ctx,c);
   for(const pg of pings) if(pg.team===p.team) drawPing(ctx,pg);
   for(const f of flashes){ const k=f.t/0.5; ctx.globalAlpha=(1-k)*.9; const g=ctx.createRadialGradient(f.x,f.y,0,f.x,f.y,40+k*220); g.addColorStop(0,'#fffef5'); g.addColorStop(1,'rgba(255,254,245,0)'); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(f.x,f.y,40+k*220,0,7); ctx.fill(); ctx.globalAlpha=1; }
-  for(const e of ents) if(!e.dead && e!==p && !isFoe(e,p)){ drawEnt(ctx,e); ctx.font=`bold ${11/cam.zoom}px system-ui`; ctx.textAlign='center';
-    const below=tacMode(), nw=ctx.measureText(e.name).width+8, nh=13/cam.zoom, ny=placeLabel(e.x, below?e.y+22:e.y-36, nw, nh, below?1:-1);
-    ctx.fillStyle='rgba(10,12,22,.72)'; roundRect(ctx,e.x-nw/2,ny,nw,nh,4); ctx.fill();
-    ctx.fillStyle='#fff'; ctx.fillText(e.name,e.x,ny+nh*0.78); }
+  const named=ents.filter(e=>!e.dead && e!==p && !isFoe(e,p));
+  for(const e of named) drawEnt(ctx,e);
   if(!p.dead) drawEnt(ctx,p);
+  ctx.font=`bold ${11/cam.zoom}px system-ui`; ctx.textAlign='center';
+  for(const e of named){
+    const box=tacMode()?placeName(e,e.name):{x:e.x,y:placeLabel(e.x,e.y-36,ctx.measureText(e.name).width+8,13/cam.zoom,-1),w:ctx.measureText(e.name).width+8,h:13/cam.zoom};
+    ctx.fillStyle='rgba(10,12,22,.9)'; roundRect(ctx,box.x-box.w/2,box.y,box.w,box.h,4); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.fillText(e.name,box.x,box.y+box.h*0.78);
+  }
   for(const b of boosters) if(b.team===p.team) drawBooster(ctx,b);
   drawFlags(ctx);
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)<=70*70) drawPopup(ctx,pu);
