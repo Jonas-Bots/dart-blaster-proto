@@ -643,11 +643,22 @@ function objPing(x,y,src){
 function teamMatesAlive(){ return ents.filter(e=>e!==player&&!e.dead&&e.team===player.team); }
 function teamDown(){ return tacMode()&&player&&player.dead&&!teamMatesAlive().length; }
 function pickSpec(){
-  if(!player) return null;
+  if(!player||!game) return null;
   const mates=teamMatesAlive();
   if(!mates.length){ game.spec=null; return null; }
   if(game.spec&&!game.spec.dead&&mates.includes(game.spec)) return game.spec;
   game.spec=mates[0]; return game.spec;
+}
+function followCam(dt){
+  const view=(tacMode()&&player.dead&&game.spec&&!game.spec.dead)?game.spec:player;
+  if(!view) return;
+  if(game._camWho!==view){ cam.x=view.x; cam.y=view.y; game._camWho=view; }
+  else {
+    const k=1-Math.exp(-dt*10); cam.x+=(view.x-cam.x)*k; cam.y+=(view.y-cam.y)*k;
+    const ox=cam.x-view.x, oy=cam.y-view.y, ol=Math.hypot(ox,oy);
+    if(ol>CFG.camLag){ cam.x=view.x+ox/ol*CFG.camLag; cam.y=view.y+oy/ol*CFG.camLag; }
+  }
+  cam.zoom=Math.min(W,H)/2/((view.coneLen||CFG.coneLenHip)+CFG.camMargin+CFG.camLag);
 }
 // Zone art is a circle of r=84 in a 200 viewBox with an 8px stroke, drawn at siteDrawSize.
 // That outer edge is the site players see, and it is the lock boundary.
@@ -1880,7 +1891,8 @@ function sbGoal(b){ // returns a goal that overrides the default, or null; may s
 }
 
 function update(dt){
-  if(tacMode() && game.roundPhase==='inter'){ updateInter(dt); return; }
+  if(tacMode() && player && player.dead) pickSpec();
+  if(tacMode() && game.roundPhase==='inter'){ updateInter(dt); followCam(dt); return; }
   game.time+=dt;
   if(mode==='arena' && game.tags && !game.over){ const a=game.tags[1], b=game.tags[2];
     if(a>=game.tagGoal||b>=game.tagGoal||game.time>=game.limit){
@@ -1933,11 +1945,8 @@ function update(dt){
   for(let i=boosters.length-1;i>=0;i--){ const b=boosters[i]; b.t+=dt; b.hitT-=dt; if(b.t>=CFG.boosterLife){ boosters.splice(i,1); for(let q=0;q<10;q++) particles.push({x:b.x,y:b.y,vx:rand(-120,120),vy:rand(-120,120),t:.4,c:'#7bed9f',r:2.5}); } }
   for(const l of lights) if(l.broken>0){ l.broken-=dt; if(l.broken<=0){ l.broken=0.0001; relight(l); } }
   updateMode(dt);
-  // camera: smooth follow, clamped so the cone always fits on screen
-  const view=(tacMode()&&player.dead&&game.spec&&!game.spec.dead)?game.spec:player;
-  const k=1-Math.exp(-dt*10); cam.x+=(view.x-cam.x)*k; cam.y+=(view.y-cam.y)*k;
-  const ox=cam.x-view.x, oy=cam.y-view.y, ol=Math.hypot(ox,oy); if(ol>CFG.camLag){ cam.x=view.x+ox/ol*CFG.camLag; cam.y=view.y+oy/ol*CFG.camLag; }
-  cam.zoom=Math.min(W,H)/2/((view.coneLen||CFG.coneLenHip)+CFG.camMargin+CFG.camLag);
+  if(tacMode() && player && player.dead) pickSpec();
+  followCam(dt);
 }
 function updateDarts(dt){
   for(let i=darts.length-1;i>=0;i--){
@@ -2275,8 +2284,18 @@ function nameHits(x,y,w,h){
   for(const o of ents) if(!o.dead && spriteCovers(o,x,y,w,h)) return true;
   return false;
 }
+function labelOnHud(x,y,w,h){
+  const z=cam.zoom||1;
+  const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2, sw=w*z, sh=h*z;
+  const rects=[[0,0,W,58]];
+  if(player&&player.dead&&tacMode()&&!game.over) rects.push([W/2-440,H-176,880,60]);
+  if(tacMode()&&game.roundPhase==='inter') rects.push([W/2-500,48,1000,96]);
+  if(tacMode()&&game.hold&&game.roundPhase==='play') rects.push([W/2-200,46,400,54]);
+  return rects.some(([rx,ry,rw,rh])=>Math.abs(sx-(rx+rw/2))<(sw+rw)/2+6 && sy<ry+rh+6 && sy+sh+6>ry);
+}
 function labelClear(x,y,w,h){
   if(labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+4 && y<b.y+b.h+4 && y+h+4>b.y)) return false;
+  if(labelOnHud(x,y,w,h)) return false;
   for(const o of ents) if(!o.dead && spriteCovers(o,x,y,w,h)) return false;
   return true;
 }
@@ -2501,9 +2520,9 @@ function render(){
   drawFlags(ctx);
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)<=70*70) drawPopup(ctx,pu);
   if(tacMode()&&!down) drawGhosts(ctx);
+  if(tacMode()) drawTacLabels(ctx);
   if(game.whiteT>0){ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=`rgba(255,253,240,${game.whiteT/0.35*0.8})`; ctx.fillRect(0,0,W,H); }
   drawHUD(inSmoke,blind);
-  if(tacMode()){ camXf(ctx,DPR); drawTacLabels(ctx); }
 }
 function ringMarker(cx,cy,ang,r,color,size,alpha){
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r); ctx.rotate(ang);
