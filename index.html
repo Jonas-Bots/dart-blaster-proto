@@ -2212,7 +2212,7 @@ function drawFlags(c){ if(mode!=='ctf'||!game.flags) return;
     if(F.carrier){ if(!F.carrier.dead){ if(!(teamDown()&&isFoe(F.carrier,player))) drawFlag(c,F,F.carrier.x+10,F.carrier.y-18,0.7); } continue; }
     const col=t===1?'59,130,246':'239,68,68', pu=1+Math.sin(game.time*4)*.12; const g=c.createRadialGradient(F.x,F.y,0,F.x,F.y,36*pu); g.addColorStop(0,'rgba('+col+',.55)'); g.addColorStop(1,'rgba('+col+',0)');
     c.fillStyle=g; c.beginPath(); c.arc(F.x,F.y,36*pu,0,7); c.fill(); drawFlag(c,F,F.x,F.y+8,1);
-    if(!F.atHome){ c.fillStyle='#fff'; c.font='bold '+(12/cam.zoom)+'px system-ui'; c.textAlign='center'; c.fillText(Math.ceil(CFG.flagReturn-F.dropT)+'s',F.x,F.y+26); } } }
+  } }
 function drawLight(c,l){ const wall=l.type==='wall', k=wall?(l.broken>0?'light_wall_broken':'light_wall'):'light_ceiling', a=ART[k];
   c.save(); c.translate(l.fx,l.fy); if(wall) c.rotate(l.dir||0);
   if(a) c.drawImage(a,-16,-16,32,32);
@@ -2242,7 +2242,6 @@ function drawArtifact(c){
   if(!artifact||artifact.carrier) return; const a=artifact, pulse=1+Math.sin(game.time*5)*0.15;
   const g=c.createRadialGradient(a.x,a.y,0,a.x,a.y,40*pulse); g.addColorStop(0,'rgba(255,209,102,.8)'); g.addColorStop(1,'rgba(255,209,102,0)');
   c.fillStyle=g; c.beginPath(); c.arc(a.x,a.y,40*pulse,0,7); c.fill();
-  if(tacMode()&&mode==='extract'&&!a.home){ c.fillStyle='#fff'; c.font=`bold ${14/cam.zoom}px system-ui`; c.textAlign='center'; c.fillText('DROPPED',a.x,a.y+30); }
   if(ART.artifact){ const bob=Math.sin(game.time*3)*3; c.fillStyle='rgba(0,0,0,.25)'; c.beginPath(); c.ellipse(a.x+4,a.y+16,14,5,0,0,7); c.fill();
     c.save(); c.translate(a.x,a.y-4+bob); c.rotate(Math.sin(game.time*2)*0.15); c.drawImage(ART.artifact,-17,-17,34,34); c.restore(); return; }
   c.save(); c.translate(a.x,a.y); c.rotate(game.time); c.fillStyle='#ffd166'; c.strokeStyle='#b8860b'; c.lineWidth=3;
@@ -2260,17 +2259,36 @@ function placeLabel(x,y,w,h,dir){
   labelBoxes.push({x,y:ty,w,h});
   return ty;
 }
-function nameHits(x,y,w,h){
-  if(labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+4 && y<b.y+b.h+3 && y+h+3>b.y)) return true;
-  const cx=x, cy=y+h*0.5;
-  for(const o of ents){
-    if(o.dead) continue;
-    const rr=(o.radius||CFG.playerR)+3;
-    const nx=Math.max(x-w/2, Math.min(o.x, x+w/2));
-    const ny=Math.max(y, Math.min(o.y, y+h));
-    if(dist2(nx,ny,o.x,o.y)<rr*rr) return true;
+function spriteCovers(o,x,y,w,h){
+  const spots=[[o.x,o.y,Math.max(o.radius||CFG.playerR,26)+8]];
+  const face=o.face||0;
+  spots.push([o.x+Math.cos(face)*46, o.y+Math.sin(face)*46, 16]);
+  for(const [px,py,rr] of spots){
+    const nx=Math.max(x-w/2, Math.min(px, x+w/2));
+    const ny=Math.max(y, Math.min(py, y+h));
+    if(dist2(nx,ny,px,py)<rr*rr) return true;
   }
   return false;
+}
+function nameHits(x,y,w,h){
+  if(labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+4 && y<b.y+b.h+3 && y+h+3>b.y)) return true;
+  for(const o of ents) if(!o.dead && spriteCovers(o,x,y,w,h)) return true;
+  return false;
+}
+function labelClear(x,y,w,h){
+  if(labelBoxes.some(b=>Math.abs(x-b.x)<(w+b.w)*0.5+4 && y<b.y+b.h+4 && y+h+4>b.y)) return false;
+  for(const o of ents) if(!o.dead && spriteCovers(o,x,y,w,h)) return false;
+  return true;
+}
+function placeWorldLabel(x,y,w,h){
+  const step=Math.max(h+8, 22);
+  const tries=[[0,0],[0,-step],[0,step],[-w*0.75,0],[w*0.75,0],[0,-2*step],[0,2*step],[-w*0.75,-step],[w*0.75,-step],[-w*0.75,step],[w*0.75,step]];
+  for(const [ox,oy] of tries){
+    const X=x+ox, Y=y+oy;
+    if(labelClear(X,Y,w,h)){ labelBoxes.push({x:X,y:Y,w,h}); return {x:X,y:Y}; }
+  }
+  labelBoxes.push({x,y,w,h});
+  return {x,y};
 }
 function placeName(e,text){
   const w=ctx.measureText(text).width+12, h=16/cam.zoom, R=(e.radius||CFG.playerR)+10;
@@ -2319,12 +2337,22 @@ function drawGhosts(c){
     c.save(); c.globalAlpha=Math.max(0,g.t/TAC.ghostTime)*0.85;
     c.strokeStyle='#ffd2c4'; c.lineWidth=Math.max(2,2.2/cam.zoom); c.setLineDash([5,4]);
     c.beginPath(); c.arc(g.x,g.y,18,0,7); c.stroke(); c.setLineDash([]);
-    c.fillStyle='#ffe6dc'; c.font=`bold ${13/cam.zoom}px system-ui`; c.textAlign='center'; c.textBaseline='middle';
-    c.fillText('SEEN',g.x,g.y); c.restore();
+    c.restore();
+    drawBadge(c, g.x, g.y-22/cam.zoom, ['SEEN'], '#ffe6dc');
   }
 }
-function drawTacSites(c){
-  c.save(); c.textAlign='center'; c.textBaseline='middle';
+function drawBadge(c,x,y,lines,fill){
+  c.save();
+  c.font=`bold ${16/cam.zoom}px system-ui`; c.textAlign='center'; c.textBaseline='top';
+  const lh=22/cam.zoom, w=Math.max(...lines.map(t=>c.measureText(t).width))+20/cam.zoom, h=lh*lines.length+10/cam.zoom;
+  const box=placeWorldLabel(x, y, w, h);
+  c.fillStyle='#080a0e'; roundRect(c, box.x-w/2, box.y, w, h, 8/cam.zoom); c.fill();
+  c.fillStyle=fill||'#fff';
+  lines.forEach((t,i)=>c.fillText(t, box.x, box.y+5/cam.zoom+i*lh));
+  c.restore();
+}
+function drawTacRings(c){
+  c.save();
   const lw=n=>Math.max(2.5, n/Math.max(0.35,cam.zoom));
   if(mode==='extract'){
     for(const k of ['A','B','C']){
@@ -2340,12 +2368,6 @@ function drawTacSites(c){
         c.strokeStyle='#fff'; c.lineWidth=lw(1.6);
         c.beginPath(); c.arc(z.x,z.y,z.r,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); c.stroke();
       }
-      const showHold=locked&&game.hold&&game.roundPhase==='play';
-      const ly=z.y-z.r-(showHold?48:28)/cam.zoom;
-      c.fillStyle=showHold?'#ffd0c4':ZONECOL[k]; c.font=`bold ${(showHold?15:18)/cam.zoom}px system-ui`;
-      const lab=showHold?('SITE '+k+'  '+Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s  NO EXIT'):(k==='A'?'ARTIFACT':'SITE '+k);
-      c.fillText(lab, z.x, ly);
-      labelBoxes.push({x:z.x,y:ly-10/cam.zoom,w:lab.length*9/cam.zoom,h:20/cam.zoom});
     }
   }
   if(mode==='ctf'&&game.capZ){
@@ -2362,20 +2384,36 @@ function drawTacSites(c){
         c.strokeStyle='#fff'; c.lineWidth=lw(1.5);
         c.beginPath(); c.arc(cap.x,cap.y,cap.r,-Math.PI/2,-Math.PI/2+Math.PI*2*frac); c.stroke();
       }
-      const showHold=holding&&game.roundPhase==='play';
-      const campY=cap.y-cap.r-70/cam.zoom;
-      const lines=[mine?'YOUR CAMP':'ENEMY CAMP'];
-      if(showHold) lines.unshift((game.hold.running?'HOLD ':'PAUSED ')+Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s');
-      c.font=`bold ${16/cam.zoom}px system-ui`;
-      const lh=22/cam.zoom, w=Math.max(...lines.map(t=>c.measureText(t).width))+18/cam.zoom, h=lh*lines.length+8/cam.zoom;
-      const top=campY-(lines.length-1)*lh;
-      c.fillStyle='rgba(8,10,14,.92)'; roundRect(c, cap.x-w/2, top-lh*0.65, w, h, 8/cam.zoom); c.fill();
-      c.fillStyle='#fff';
-      lines.forEach((t,i)=>c.fillText(t, cap.x, top+i*lh));
-      labelBoxes.push({x:cap.x,y:top-lh*0.65,w,h});
     }
   }
   c.restore();
+}
+function drawTacLabels(c){
+  if(mode==='extract'){
+    for(const k of ['A','B','C']){
+      const z=zone[k]; if(!z) continue;
+      const locked=game.siteLocked===k && game.hold && game.roundPhase==='play';
+      const lines=locked?[`SITE ${k}`, Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s  NO EXIT']:(k==='A'?['ARTIFACT']:['SITE '+k]);
+      drawBadge(c, z.x, z.y-z.r-36/cam.zoom, lines, locked?'#ffd0c4':ZONECOL[k]);
+    }
+    if(artifact && !artifact.carrier && !artifact.home) drawBadge(c, artifact.x, artifact.y+28, ['DROPPED'], '#fff');
+  }
+  if(mode==='ctf'&&game.flags){
+    for(const t of [1,2]){
+      const F=game.flags[t];
+      if(!F||F.carrier||F.atHome) continue;
+      drawBadge(c, F.x, F.y+24, [Math.ceil(CFG.flagReturn-F.dropT)+'s'], '#fff');
+    }
+  }
+  if(mode==='ctf'&&game.capZ){
+    for(const t of [1,2]){
+      const cap=game.capZ[t]; if(!cap) continue;
+      const mine=t===player.team, holding=game.hold&&game.hold.team===t&&game.roundPhase==='play';
+      const lines=[mine?'YOUR CAMP':'ENEMY CAMP'];
+      if(holding) lines.unshift((game.hold.running?'HOLD ':'PAUSED ')+Math.max(0,TAC.holdTime-game.hold.t).toFixed(1)+'s');
+      drawBadge(c, cap.x, cap.y-cap.r-36/cam.zoom, lines, '#fff');
+    }
+  }
 }
 function render(){
   labelBoxes.length=0;
@@ -2444,7 +2482,7 @@ function render(){
   camXf(ctx,DPR);
   for(const l of lights) if(l.fx>vx0&&l.fx<vx1&&l.fy>vy0&&l.fy<vy1) drawLight(ctx,l);
   drawFortPoint(ctx);
-  if(tacMode()){ drawTacSites(ctx); if(!down) drawGhosts(ctx); }
+  if(tacMode()) drawTacRings(ctx);
   drawArtifact(ctx);
   for(const sc of scanners) if(sc.team===p.team) drawScanner(ctx,sc);
   for(const c of cares) if(c.team===p.team) drawCare(ctx,c);
@@ -2462,8 +2500,10 @@ function render(){
   for(const b of boosters) if(b.team===p.team) drawBooster(ctx,b);
   drawFlags(ctx);
   for(const pu of popups) if(dist2(pu.x,pu.y,p.x,p.y)<=70*70) drawPopup(ctx,pu);
+  if(tacMode()&&!down) drawGhosts(ctx);
   if(game.whiteT>0){ ctx.setTransform(DPR,0,0,DPR,0,0); ctx.fillStyle=`rgba(255,253,240,${game.whiteT/0.35*0.8})`; ctx.fillRect(0,0,W,H); }
   drawHUD(inSmoke,blind);
+  if(tacMode()){ camXf(ctx,DPR); drawTacLabels(ctx); }
 }
 function ringMarker(cx,cy,ang,r,color,size,alpha){
   ctx.save(); ctx.globalAlpha=alpha; ctx.translate(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r); ctx.rotate(ang);
