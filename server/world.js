@@ -92,6 +92,10 @@ function gameSource(){
   const popup = "if(by===player && s!==player){ game.score++; popups.push({x:s.x,y:s.y-40,t:1.2,txt:'TAGGED!',c:'#ffd32a'}); }";
   if(!src.includes(popup)) throw new Error('Tag popup line changed; headless patch needs an update');
   src = src.replace(popup, "if(by && by.human && s!==by){ if(by===player) game.score++; popups.push({x:s.x,y:s.y-40,t:1.2,txt:'TAGGED!',c:'#ffd32a'}); }");
+  const foundLine = "else if(player.team===2 && player.out) endGame(false,'You were found.');";
+  if(!src.includes(foundLine)) throw new Error('Hide & Seek elimination line changed; headless patch needs an update');
+  // One hider being found ends a solo game. Online, the match keeps going until every hider is found.
+  src = src.replace(foundLine, "else if(!globalThis.__NETPLAY && player.team===2 && player.out) endGame(false,'You were found.');");
   return src + '\n' + EXTRA;
 }
 
@@ -112,7 +116,8 @@ function updateHuman(s, dt){
     }
     inp.spec = false;
   }
-  if(typeof inp.aim === 'number' && isFinite(inp.aim)) s.face = inp.aim;
+  if(s._faceLock > 0) s._faceLock -= dt;
+  else if(typeof inp.aim === 'number' && isFinite(inp.aim)) s.face = inp.aim;
   s.aiming = !!inp.aimHold && !s.frozen;
   s.walking = !!inp.walk;
   let mx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
@@ -167,7 +172,15 @@ function __specEnt(viewer){
   if(!mates.length) return null;
   return mates.find(e => e.nid === viewer._spec) || mates[0];
 }
+function __hnsBlind(viewer){
+  return mode === 'hns' && game && game.hidePhase > 0 && viewer && viewer.team === 1;
+}
 function __pointSeen(viewer, x, y){
+  if(mode === 'hns'){
+    if(!viewer || viewer.dead || __hnsBlind(viewer)) return false;
+    if(dist2(viewer.x, viewer.y, x, y) < 70 * 70) return true;
+    return __eyeSees(viewer, {x:x, y:y, dead:false});
+  }
   const eye = (tacMode() && viewer.dead) ? (__specEnt(viewer) || viewer) : viewer;
   if(dist2(eye.x, eye.y, x, y) < 70 * 70) return true;
   if(tacMode() && viewer.dead){
@@ -178,6 +191,12 @@ function __pointSeen(viewer, x, y){
   return __teamSees(viewer, {x, y, dead:false});
 }
 function __enemySeen(viewer, other){
+  if(mode === 'hns'){
+    if(!other || other.dead) return false;
+    if(!isFoe(viewer, other)) return true;
+    if(!viewer || viewer.dead || __hnsBlind(viewer)) return false;
+    return __eyeSees(viewer, other);
+  }
   if(tacMode() && viewer.dead){
     const v = __specEnt(viewer);
     if(!v) return false;
@@ -205,7 +224,7 @@ function __pack(e, full){
     o.respawnT = e.dead ? Math.max(0, e.respawnT || 0) : 0;
     o.scanPulses = e.scanPulses || 0; o.burstLeft = e.burstLeft || 0;
     o.tags = e.tags || 0; o.lives = e.lives === Infinity ? null : e.lives;
-    o.flag = !!e.flagC;
+    o.flag = !!e.flagC; o.out = !!e.out; o.vanish = !!e.vanish;
   }
   if(e.locked && game && game.siteLocked) o.locked = game.siteLocked;
   return o;
@@ -224,11 +243,15 @@ function __assignHumans(specs){
     e.name = String(spec.name || 'Player').slice(0, 16);
     e.tags = 0;
     e.input = {};
-    const cls = CLASSES[spec.cls] ? spec.cls : 'assault';
-    const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
-    applyClass(e, cls, gun);
-    if(mode === 'extract' || mode === 'ctf') e.lives = 1;
-    e.qCd = 0; e.eCd = 0; e.dashCd = 0;
+    if(mode === 'hns'){
+      e.qCd = 0; e.eCd = 0; e.dashCd = 0;
+    } else {
+      const cls = CLASSES[spec.cls] ? spec.cls : 'assault';
+      const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
+      applyClass(e, cls, gun);
+      if(mode === 'extract' || mode === 'ctf') e.lives = 1;
+      e.qCd = 0; e.eCd = 0; e.dashCd = 0;
+    }
   });
   for(const e of ents) if(!e.human) e.isPlayer = false;
   const lead = ents.find(e => e.human && e.team === (youAttack && youAttack() ? 1 : (mode === 'extract' ? 2 : 1))) || ents.find(e => e.human);
@@ -331,13 +354,18 @@ function __putPair(p){
   __revive(hs[0]); __revive(hs[1]);
   hs[0].x = p.ax; hs[0].y = p.ay; hs[0].face = Math.atan2(p.by - p.ay, p.bx - p.ax);
   hs[1].x = p.bx; hs[1].y = p.by; hs[1].face = Math.atan2(p.ay - p.by, p.ax - p.bx);
+  if(mode === 'hns'){
+    hs[0]._faceLock = 2; hs[1]._faceLock = 2;
+    if(hs[0].input) hs[0].input.aim = hs[0].face;
+    if(hs[1].input) hs[1].input.aim = hs[1].face;
+  }
   for(const e of ents) if(!e.human){ e.frozen = true; e.vx = e.vy = 0; }
   return true;
 }
 globalThis.__api = {
   begin(opts){
     const map = (opts && MAPS[opts.map]) ? opts.map : 'woods';
-    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf') ? opts.mode : 'arena';
+    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf' || opts.mode === 'hns') ? opts.mode : 'arena';
     selMap = map;
     if(curMap !== map) loadMap(map);
     const specs = (opts && opts.humans) || [];
@@ -379,7 +407,18 @@ globalThis.__api = {
     const mine = viewer.team, them = mine === 1 ? 2 : 1;
     const tags = game._lockedTags || game.tags || {1:0, 2:0};
     let result = null;
-    if(game.over && (mode === 'extract' || mode === 'ctf')){
+    if(game.over && mode === 'hns'){
+      const left = ents.filter(e => e.team === 2 && !e.out).length;
+      const seeker = ents.find(e => e.team === 1);
+      const why = left === 0 ? 'found' : (seeker && seeker.out ? 'lives' : 'time');
+      const win = why === 'found' ? mine === 1 : mine === 2;
+      const sub = why === 'found'
+        ? (mine === 1 ? 'You found every hider!' : 'The Seeker found everyone.')
+        : why === 'lives'
+          ? (mine === 2 ? 'The Seeker ran out of lives!' : 'You ran out of lives.')
+          : ("Time's up, " + left + ' hiders survived!');
+      result = { win, draw: false, title: win ? 'VICTORY' : 'DEFEAT', sub };
+    } else if(game.over && (mode === 'extract' || mode === 'ctf')){
       const sw = game.sideWins || {1:0, 2:0};
       const win = sw[mine] > sw[them];
       const draw = sw[mine] === sw[them];
@@ -417,7 +456,7 @@ globalThis.__api = {
     for(const s of smokes){
       if(!s.gas){
         let seen = __pointSeen(viewer, s.x, s.y) || dist2(viewer.x, viewer.y, s.x, s.y) < (s.r || 0) ** 2;
-        if(!seen){
+        if(!seen && mode !== 'hns'){
           for(const a of ents){
             if(a.dead || isFoe(a, viewer)) continue;
             if(dist2(a.x, a.y, s.x, s.y) < (s.r || 0) ** 2 || __eyeSees(a, s)){ seen = true; break; }
@@ -454,7 +493,8 @@ globalThis.__api = {
     }
     const pops = [];
     for(const p of popups){
-      if(!__pointSeen(viewer, p.x, p.y) && dist2(viewer.x, viewer.y, p.x, p.y) > 90 * 90) continue;
+      if(mode === 'hns'){ if(!__pointSeen(viewer, p.x, p.y)) continue; }
+      else if(!__pointSeen(viewer, p.x, p.y) && dist2(viewer.x, viewer.y, p.x, p.y) > 90 * 90) continue;
       pops.push({x:__r1(p.x), y:__r1(p.y), t:p.t, txt:p.txt, c:p.c});
     }
     let extract = null;
@@ -503,6 +543,12 @@ globalThis.__api = {
         spec: viewer.dead && __specEnt(viewer) ? __specEnt(viewer).nid : null,
         caps: [1, 2].map(t => { const c = game.capZ && game.capZ[t]; return c ? { x: __r1(c.x), y: __r1(c.y), r: c.r || 90 } : null; }),
         flags: [1, 2].map(t => __packFlag(game.flags[t], viewer)),
+      } : null,
+      hns: mode === 'hns' ? {
+        hidePhase: Math.max(0, game.hidePhase || 0),
+        hidersLeft: ents.filter(e => e.team === 2 && !e.out).length,
+        seekerLives: Math.max(0, (ents.find(e => e.team === 1) || {lives:0}).lives || 0),
+        msg: game.msgT > 0 ? (game.msg || '') : '',
       } : null,
     };
   },
@@ -560,6 +606,25 @@ globalThis.__api = {
       round: game.round || 1,
       wins: game.sideWins || {1:0, 2:0},
       counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
+    };
+  },
+  hns(){
+    if(mode !== 'hns' || !game) return null;
+    const seeker = ents.find(e => e.team === 1);
+    return {
+      hidePhase: game.hidePhase || 0,
+      hidersLeft: ents.filter(e => e.team === 2 && !e.out).length,
+      seekerLives: seeker ? seeker.lives : 0,
+      seekerFrozen: !!(seeker && seeker.frozen),
+      counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
+    };
+  },
+  loadout(id){
+    const e = __byNet(id);
+    if(!e) return null;
+    return {
+      team: e.team, mag: e.mag, ammo: e.ammo, lives: e.lives, hp: e.hp, maxHp: e.maxHp,
+      fireDelay: e.fireDelay, coneMul: e.coneMul, regen: e.regen || 0, vanish: !!e.vanish, frozen: !!e.frozen,
     };
   },
   ctf(){

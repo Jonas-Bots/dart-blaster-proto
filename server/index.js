@@ -42,9 +42,10 @@ function send(ws, obj){
 function allReady(L){ return L.humans.length > 0 && L.humans.every(h => h.ready); }
 function teamCap(L, team){
   if(L.mode === 'extract') return 3;
+  if(L.mode === 'hns') return team === 1 ? 1 : 10;
   return 5;
 }
-function gameMode(v){ return v === 'extract' || v === 'ctf' ? v : 'arena'; }
+function gameMode(v){ return v === 'extract' || v === 'ctf' || v === 'hns' ? v : 'arena'; }
 function lobbyView(L, you){
   const ready = allReady(L);
   return {
@@ -79,7 +80,7 @@ function startMatch(L){
         if(!L.world) return;
         if(L.mode === 'ctf' && L.world.plantCtf) L.world.plantCtf();
         else if(L.mode === 'extract' && L.world.plantExtract) L.world.plantExtract();
-        else L.world.meet();
+        else if(L.mode !== 'hns') L.world.meet();
       } catch(e){ console.error(e); }
     }, 400);
   }
@@ -136,7 +137,7 @@ function onMessage(ws, raw){
     const L = lobbies.get(code);
     if(!L){ send(ws, { t: 'err', error: 'No lobby with that code.' }); return; }
     if(L.started){ send(ws, { t: 'err', error: 'That match has already started.' }); return; }
-    const maxPlayers = L.mode === 'extract' ? 6 : 10;
+    const maxPlayers = L.mode === 'extract' ? 6 : L.mode === 'hns' ? 11 : 10;
     if(L.humans.length >= maxPlayers){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
     const n1 = teamCount(L, 1), n2 = teamCount(L, 2);
     const c1 = teamCap(L, 1), c2 = teamCap(L, 2);
@@ -190,7 +191,12 @@ function onMessage(ws, raw){
     return;
   }
   if(m.t === 'in' && L.world) L.world.input(ws._human.id, m);
-  if(m.t === 'meet' && TEST && L.world){ try { L.world.meet(); } catch(e){ console.error(e); } }
+  if((m.t === 'meet' || m.t === 'separate') && TEST && L.world){
+    try {
+      if(m.t === 'separate' && L.world.separate) L.world.separate();
+      else L.world.meet();
+    } catch(e){ console.error(e); }
+  }
 }
 
 const server = http.createServer((req, res) => {
@@ -230,7 +236,12 @@ setInterval(() => {
     for(const h of L.humans){
       try {
         const snap = L.world.snapshot(h.id);
-        if(snap && TEST) snap.humans = L.world.humans();
+        if(snap && TEST){
+          const hs = L.world.humans();
+          snap.humans = L.mode === 'hns'
+            ? hs.map(p => ({ id: p.id, name: p.name, team: p.team, hp: p.hp, dead: p.dead }))
+            : hs;
+        }
         if(snap) send(h.ws, Object.assign({ t: 'snap' }, snap));
       } catch(e){ console.error('snap', e); }
     }

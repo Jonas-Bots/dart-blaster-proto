@@ -4,7 +4,7 @@ Top-down toy dart blaster. The single-player game is still `index.html`: open it
 
 https://jonas-bots.github.io/dart-blaster-proto/
 
-Online play is a private server you run yourself. It is not on GitHub Pages. Players join a lobby with a code, pick a team, ready up, and the host starts Arena or Extraction. Bots fill every slot a human did not take.
+Online play is a private server you run yourself. It is not on GitHub Pages. Players join a lobby with a code, pick a team, ready up, and the host starts Arena, Extraction, Capture the Flag, or Hide & Seek. Bots fill every slot a human did not take.
 
 ## Single player
 
@@ -29,15 +29,17 @@ A friend on the same network opens `http://<this-computer's-LAN-IP>:8787/`. The 
 1. Both players pick a kit. The host's map is the one the match uses.
 2. One player types a name and presses **Host**. A four-letter code appears. The host starts on the left team.
 3. The other player types that code and presses **Join**. They start on the right team.
-4. Either player can switch with **Left team** or **Right team**. Switching clears that player's ready check. A side holds up to five humans.
+4. Either player can switch with **Left team** or **Right team**. Switching clears that player's ready check. Arena and Capture the Flag hold five humans a side. Extraction holds three a side. Hide & Seek holds one Seeker on the left and up to ten Hiders on the right.
 5. Each player presses **Ready**. The list shows who is ready. Press it again to unready.
-6. The host picks **Arena** or **Extraction**, then presses **Start** once everyone is ready. Only the host can start. WASD, mouse, Shift, Q, and E work as in single player. In Extraction, C or Ctrl walks.
+6. The host picks **Arena**, **Extraction**, **CTF**, or **Hide & Seek**, then presses **Start** once everyone is ready. Only the host can start. WASD, mouse, Shift, Q, and E work as in single player. In Extraction and Capture the Flag, C or Ctrl walks.
 
 Arena is 5v5. Left and right take up to five humans each.
 
 Extraction is the same rules as the single-player mode: 3 attackers and 4 defenders, one life, 90-second rounds, first to 4. The left team attacks first (up to 3 players). The right team defends (up to 3 players, and a bot fills the fourth defender). Take the artifact from A into B or C. Entering a site with it locks that site; attackers inside cannot leave, and the team has to hold it for 10 seconds. After round 3 the sides swap. You only see enemies inside your team's vision. Smoke still hides anyone farther than two tiles.
 
 Capture the Flag is 5v5, one life, 90-second rounds, first to 4. Left and right take up to five humans each. Steal the enemy flag, bring it into your camp, and hold it there for 10 seconds. Camps swap after round 3. A flag or a carrier you cannot see is not drawn, and the game does not point at them.
+
+Hide & Seek uses the same rules as the single-player mode. In the lobby, the host presses **Hide & Seek**, then **Start Hide & Seek** once everyone is ready. The left team is the Seeker: one player, 10 lives, 10 darts that return one per second, and a longer view. The right team is the Hiders: up to 10 players, one life, and one dart. Bots fill every slot a friend did not take. The kit you picked is not used in this mode. Hiders have 15 seconds to move while the Seeker is frozen and cannot see. Then the Seeker hunts. Hiders win if any are still standing when the 4 minutes run out, or if the Seeker runs out of lives. The Seeker wins by finding every hider. You see enemies only inside your own vision: your cone, walls, lights, and smoke. Teammates can see each other. Smoke still hides anyone farther than two tiles. A player you cannot see is not sent to you.
 
 A host who is alone can ready up and start with bots. Closing the page before the match hands the host role to the next player still in the lobby.
 
@@ -51,4 +53,4 @@ node index.js --host 0.0.0.0 --port 8790
 
 Stop the server with Ctrl+C. Closing the page during a match turns that player into a bot. This build has no public relay and no accounts.
 
-Hide & Seek, Juggernaut, and Defend the Fort are still single player only.
+Juggernaut and Defend the Fort are still single player only.
