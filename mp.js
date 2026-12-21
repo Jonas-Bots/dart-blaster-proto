@@ -95,15 +95,19 @@
     if(left) left.classList.toggle('on', you.team === 1);
     if(right) right.classList.toggle('on', you.team === 2);
     if(ready) ready.textContent = you.ready ? 'Not ready' : 'Ready';
-    if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart; start.textContent = (m.mode === 'extract') ? 'Start Extraction' : 'Start Arena'; }
-    const arenaB = $('netArena'), extractB = $('netExtract'), help = $('netModeHelp');
-    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract'); arenaB.style.display = you.host ? '' : 'none'; }
+    if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart;
+      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : 'Start Arena'; }
+    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), help = $('netModeHelp');
+    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf'); arenaB.style.display = you.host ? '' : 'none'; }
     if(extractB){ extractB.classList.toggle('on', m.mode === 'extract'); extractB.style.display = you.host ? '' : 'none'; }
+    if(ctfB){ ctfB.classList.toggle('on', m.mode === 'ctf'); ctfB.style.display = you.host ? '' : 'none'; }
     const leftH = document.querySelector('.netcol h3.left');
     const rightH = document.querySelector('.netcol h3.right');
     if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : 'LEFT TEAM';
     if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : 'RIGHT TEAM';
-    if(help) help.textContent = m.mode === 'extract'
+    if(help) help.textContent = m.mode === 'ctf'
+      ? 'Capture the Flag. 5v5, one life. Steal the enemy flag, bring it to your camp, and hold it there for 10 seconds. Camps swap after round 3.'
+      : m.mode === 'extract'
       ? 'Extraction. Left team attacks (up to 3). Right team defends (up to 3, plus a bot). One life. After round 3 the sides swap.'
       : 'Arena 5v5. Left and right, up to 5 a side. Bots fill the rest.';
     const players = m.players || [];
@@ -138,7 +142,7 @@
   function beginMatch(map, mode){
     NET.ownsSim = true;
     shownOver = false;
-    const playMode = mode === 'extract' ? 'extract' : 'arena';
+    const playMode = mode === 'extract' || mode === 'ctf' ? mode : 'arena';
     D.mode = playMode;
     $('menu').style.display = 'none';
     $('over').style.display = 'none';
@@ -243,6 +247,25 @@
         g.spec = x.spec === you.id ? you : entPool.get(x.spec) || null;
       } else g.spec = null;
     }
+    if(m.ctf){
+      const x = m.ctf;
+      g.round = x.round; g.swapped = !!x.swapped; g.roundPhase = x.phase; g.phaseT = x.phaseT || 0;
+      g.playerTeam = you.team; g.matchOver = !!x.matchOver;
+      const wins = x.wins || { 1: 0, 2: 0 };
+      g.youWins = wins[you.team] || 0; g.themWins = wins[3 - you.team] || 0;
+      g.hold = x.hold ? { t: x.hold.t, running: !!x.hold.running, team: x.hold.team, flag: x.hold.flag } : null;
+      g.msg = x.msg || ''; g.msgT = x.msg ? 2 : 0;
+      g.capZ = {};
+      (x.caps || []).forEach(function(c, i){ if(c) g.capZ[i + 1] = { x: c.x, y: c.y, r: c.r }; });
+      g.flags = {};
+      (x.flags || []).forEach(function(F){
+        let carrier = null;
+        if(!F.hidden && F.carrier != null) carrier = F.carrier === you.id ? you : entPool.get(F.carrier);
+        else if(F.hidden && F.carrierTeam) carrier = { team: F.carrierTeam, hidden: true, dead: false };
+        g.flags[F.team] = { team: F.team, atHome: !!F.atHome, hidden: !!F.hidden, x: F.x, y: F.y, carrier: carrier, home: { x: F.x, y: F.y } };
+      });
+      you.flagC = m.you && m.you.flag ? (you.flagC || {}) : null;
+    }
     lastHumans = m.humans || lastHumans;
     D.followCam(1 / 60);
     if(m.over && m.result && !shownOver){
@@ -309,6 +332,7 @@
       code: NET.code, owns: NET.ownsSim,
       mode: D.mode,
       site: g && g.siteLocked, hold: g && g.hold,
+      flags: g && g.flags ? [1, 2].map(function(t){ const F = g.flags[t]; return F ? { team: t, hidden: !!F.hidden, atHome: !!F.atHome } : null; }) : null,
       you: p ? { name: p.name, team: p.team, hp: p.hp, x: p.x, y: p.y, tags: g ? g.score : 0 } : null,
       tags: g ? g.tags : null,
       ents: ents,
@@ -335,4 +359,5 @@
   $('netStart').onclick = function(){ sendLobby({ t: 'start', map: kit().map }); };
   $('netArena').onclick = function(){ sendLobby({ t: 'mode', mode: 'arena' }); };
   $('netExtract').onclick = function(){ sendLobby({ t: 'mode', mode: 'extract' }); };
+  $('netCtf').onclick = function(){ sendLobby({ t: 'mode', mode: 'ctf' }); };
 })();

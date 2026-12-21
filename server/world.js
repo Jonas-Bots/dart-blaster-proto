@@ -168,9 +168,9 @@ function __specEnt(viewer){
   return mates.find(e => e.nid === viewer._spec) || mates[0];
 }
 function __pointSeen(viewer, x, y){
-  const eye = (mode === 'extract' && viewer.dead) ? (__specEnt(viewer) || viewer) : viewer;
+  const eye = (tacMode() && viewer.dead) ? (__specEnt(viewer) || viewer) : viewer;
   if(dist2(eye.x, eye.y, x, y) < 70 * 70) return true;
-  if(mode === 'extract' && viewer.dead){
+  if(tacMode() && viewer.dead){
     const v = __specEnt(viewer);
     if(!v) return false;
     return __eyeSees(v, {x:x, y:y, dead:false}) || __deviceSees(v, {x:x, y:y, dead:false});
@@ -178,7 +178,7 @@ function __pointSeen(viewer, x, y){
   return __teamSees(viewer, {x, y, dead:false});
 }
 function __enemySeen(viewer, other){
-  if(mode === 'extract' && viewer.dead){
+  if(tacMode() && viewer.dead){
     const v = __specEnt(viewer);
     if(!v) return false;
     return __eyeSees(v, other) || __deviceSees(v, other);
@@ -205,6 +205,7 @@ function __pack(e, full){
     o.respawnT = e.dead ? Math.max(0, e.respawnT || 0) : 0;
     o.scanPulses = e.scanPulses || 0; o.burstLeft = e.burstLeft || 0;
     o.tags = e.tags || 0; o.lives = e.lives === Infinity ? null : e.lives;
+    o.flag = !!e.flagC;
   }
   if(e.locked && game && game.siteLocked) o.locked = game.siteLocked;
   return o;
@@ -226,7 +227,7 @@ function __assignHumans(specs){
     const cls = CLASSES[spec.cls] ? spec.cls : 'assault';
     const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
     applyClass(e, cls, gun);
-    if(mode === 'extract') e.lives = 1;
+    if(mode === 'extract' || mode === 'ctf') e.lives = 1;
     e.qCd = 0; e.eCd = 0; e.dashCd = 0;
   });
   for(const e of ents) if(!e.human) e.isPlayer = false;
@@ -276,6 +277,34 @@ function __xmsg(viewer){
   if(artifact && artifact.home) return 'The artifact is at A. Attackers take it to B or C.';
   return 'The artifact is on the ground.';
 }
+function __cmsg(viewer){
+  const sw = game.sideWins || {1:0, 2:0};
+  if(game.roundPhase === 'inter'){
+    const w = game.lastWinner;
+    const tag = w === 0 ? 'ROUND DRAW' : w === viewer.team ? 'ROUND WON' : 'ROUND LOST';
+    return tag + '   ' + sw[viewer.team] + ' - ' + sw[3 - viewer.team] + (game.lastWhy ? '   ·   ' + game.lastWhy : '');
+  }
+  if(game.hold && game.hold.running){
+    if(game.hold.team === viewer.team) return 'Your team has the enemy flag in your camp. Hold it for 10 seconds.';
+    return 'The enemy has a flag in their camp. Stop them before the 10 seconds run out.';
+  }
+  const en = game.flags && game.flags[3 - viewer.team];
+  if(en && en.carrier === viewer) return 'You have the enemy flag. Bring it into your camp and hold it there.';
+  return 'Steal the enemy flag, bring it to your camp, and hold it for 10 seconds.';
+}
+function __packFlag(F, viewer){
+  const carrier = F.carrier && !F.carrier.dead ? F.carrier : null;
+  const seen = carrier ? (carrier === viewer || __enemySeen(viewer, carrier)) : __pointSeen(viewer, F.x, F.y);
+  return {
+    team: F.team,
+    atHome: !!F.atHome && !carrier,
+    hidden: !seen,
+    x: seen ? __r1(F.x) : null,
+    y: seen ? __r1(F.y) : null,
+    carrier: seen && carrier ? carrier.nid : null,
+    carrierTeam: carrier ? carrier.team : 0,
+  };
+}
 function __cells(){
   return openCells.filter(c => !mapReach || mapReach[c[1] * GW + c[0]]);
 }
@@ -308,7 +337,7 @@ function __putPair(p){
 globalThis.__api = {
   begin(opts){
     const map = (opts && MAPS[opts.map]) ? opts.map : 'woods';
-    const modeName = opts && opts.mode === 'extract' ? 'extract' : 'arena';
+    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf') ? opts.mode : 'arena';
     selMap = map;
     if(curMap !== map) loadMap(map);
     const specs = (opts && opts.humans) || [];
@@ -350,7 +379,7 @@ globalThis.__api = {
     const mine = viewer.team, them = mine === 1 ? 2 : 1;
     const tags = game._lockedTags || game.tags || {1:0, 2:0};
     let result = null;
-    if(game.over && mode === 'extract'){
+    if(game.over && (mode === 'extract' || mode === 'ctf')){
       const sw = game.sideWins || {1:0, 2:0};
       const win = sw[mine] > sw[them];
       const draw = sw[mine] === sw[them];
@@ -462,6 +491,19 @@ globalThis.__api = {
       you, ents: list, darts: dartsOut, smokes: smokesOut, pickups: pickOut, grenades: grenOut,
       scanners: devs(scanners), boosters: devs(boosters), cares: devs(cares),
       sounds: soundsOut, popups: pops, extract: extract,
+      ctf: (mode === 'ctf' && game.flags) ? {
+        round: game.round || 1,
+        phase: game.roundPhase || 'play',
+        phaseT: game.phaseT || 0,
+        swapped: !!game.swapped,
+        matchOver: !!game.matchOver,
+        wins: game.sideWins || {1:0, 2:0},
+        hold: game.hold ? { t: game.hold.t || 0, running: !!game.hold.running, team: game.hold.team, flag: game.hold.flag } : null,
+        msg: __cmsg(viewer),
+        spec: viewer.dead && __specEnt(viewer) ? __specEnt(viewer).nid : null,
+        caps: [1, 2].map(t => { const c = game.capZ && game.capZ[t]; return c ? { x: __r1(c.x), y: __r1(c.y), r: c.r || 90 } : null; }),
+        flags: [1, 2].map(t => __packFlag(game.flags[t], viewer)),
+      } : null,
     };
   },
   summary(){
@@ -519,6 +561,43 @@ globalThis.__api = {
       wins: game.sideWins || {1:0, 2:0},
       counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
     };
+  },
+  ctf(){
+    if(mode !== 'ctf' || !game || !game.flags) return null;
+    return {
+      hold: game.hold ? { t: game.hold.t || 0, running: !!game.hold.running, team: game.hold.team, flag: game.hold.flag } : null,
+      counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
+      carrier: game.flags[2] && game.flags[2].carrier ? game.flags[2].carrier.netId : null,
+    };
+  },
+  plantCtf(){
+    if(mode !== 'ctf' || !game.flags || !game.capZ || !game.capZ[1]) return false;
+    const atk = ents.find(e => e.human && e.team === 1 && !e.dead);
+    const def = ents.find(e => e.human && e.team === 2 && !e.dead);
+    if(!atk || !def) return false;
+    for(const e of ents) if(!e.human){ e.dead = true; e.out = true; e.frozen = true; e.vx = e.vy = 0; }
+    const cap = game.capZ[1];
+    const F = game.flags[2];
+    atk.x = cap.x; atk.y = cap.y; atk.vx = atk.vy = 0; atk.dead = false; atk.hp = atk.maxHp;
+    F.carrier = atk; F.atHome = false; F.x = atk.x; F.y = atk.y; F.dropT = 0;
+    atk.flagC = F;
+    const cells = __cells();
+    let spot = null;
+    for(let n = 0; n < 5000 && !spot; n++){
+      const c = cells[(Math.random() * cells.length) | 0];
+      const x = (c[0] + .5) * T, y = (c[1] + .5) * T;
+      if(Math.hypot(x - atk.x, y - atk.y) < 10 * T) continue;
+      if(wallLOS(atk.x, atk.y, x, y)) continue;
+      let seen = false;
+      for(const e of ents){
+        if(e.dead || e.team !== 1) continue;
+        if(__eyeSees(e, {x:x, y:y, dead:false})){ seen = true; break; }
+      }
+      if(!seen) spot = {x:x, y:y};
+    }
+    if(!spot) return false;
+    def.x = spot.x; def.y = spot.y; def.vx = def.vy = 0; def.face = 0;
+    return true;
   },
   plantExtract(){
     if(mode !== 'extract' || !zone || !zone.B) return false;

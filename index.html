@@ -114,6 +114,7 @@
       </div>
       <button type="button" id="netArena">Arena</button>
       <button type="button" id="netExtract">Extraction</button>
+      <button type="button" id="netCtf">CTF</button>
       <p class="oh" id="netModeHelp"></p>
       <button type="button" id="netLeft">Left team</button>
       <button type="button" class="alt" id="netRight">Right team</button>
@@ -2272,7 +2273,8 @@ function drawFlag(c,F,x,y,k){ const red=F.team===2, a=ART[red?'flag_red':'flag_b
   c.fillStyle=col; c.beginPath(); c.moveTo(x-8*k,y-34*k); c.quadraticCurveTo(x+6*k,y-30*k+w*k,x+16*k,y-26*k); c.lineTo(x-8*k,y-18*k); c.closePath(); c.fill(); c.strokeStyle='#111'; c.lineWidth=1.5*k; c.stroke(); }
 function drawFlags(c){ if(mode!=='ctf'||!game.flags) return;
   for(const t of [1,2]){ const F=game.flags[t];
-    if(F.carrier){ if(!F.carrier.dead){ if(!(teamDown()&&isFoe(F.carrier,player))) drawFlag(c,F,F.carrier.x+10,F.carrier.y-18,0.7); } continue; }
+    if(F.hidden) continue;
+    if(F.carrier){ if(!F.carrier.dead && F.carrier.x!=null){ if(!(teamDown()&&isFoe(F.carrier,player))) drawFlag(c,F,F.carrier.x+10,F.carrier.y-18,0.7); } continue; }
     const col=t===1?'59,130,246':'239,68,68', pu=1+Math.sin(game.time*4)*.12; const g=c.createRadialGradient(F.x,F.y,0,F.x,F.y,36*pu); g.addColorStop(0,'rgba('+col+',.55)'); g.addColorStop(1,'rgba('+col+',0)');
     c.fillStyle=g; c.beginPath(); c.arc(F.x,F.y,36*pu,0,7); c.fill(); drawFlag(c,F,F.x,F.y+8,1);
   } }
@@ -2474,7 +2476,7 @@ function drawTacLabels(c){
   if(mode==='ctf'&&game.flags){
     for(const t of [1,2]){
       const F=game.flags[t];
-      if(!F||F.carrier||F.atHome) continue;
+      if(!F||F.hidden||F.carrier||F.atHome||F.x==null) continue;
       drawBadge(c, F.x, F.y+24, [Math.ceil(CFG.flagReturn-F.dropT)+'s'], '#fff');
     }
   }
@@ -2609,7 +2611,7 @@ function drawHUD(inSmoke,blind){
   if(mode==='jugg'){ const J=ents.find(e=>e.jugg); if(J&&J!==p&&!J.dead){ const sx=(J.x-cam.x)*z+W/2, sy=(J.y-cam.y)*z+H/2, ang=Math.atan2(J.y-p.y,J.x-p.x);
       ringMarker(psx,psy,ang,CFG.playerR*z+70,'#ffd32a',12,.95); if(!(sx>20&&sx<W-20&&sy>20&&sy<H-20)){ const ex=clamp(sx,30,W-30), ey=clamp(sy,70,H-110); drawCrown(ctx,ex,ey,1.1); } } }
   if(!teamDown()&&mode==='ctf'&&game.flags){ const my=game.flags[p.team], en=game.flags[3-p.team], tgt=[];
-    if(!my.atHome) tgt.push([my.x,my.y,'#3b82f6']); if(en.carrier!==p) tgt.push([en.x,en.y,'#ef4444']); if(p.flagC) tgt.push([game.capZ[p.team].x,game.capZ[p.team].y,'#7bed9f']);
+    if(my&&!my.hidden&&!my.atHome&&my.x!=null) tgt.push([my.x,my.y,'#3b82f6']); if(en&&!en.hidden&&en.carrier!==p&&en.x!=null) tgt.push([en.x,en.y,'#ef4444']); if(p.flagC&&game.capZ&&game.capZ[p.team]) tgt.push([game.capZ[p.team].x,game.capZ[p.team].y,'#7bed9f']);
     for(const [x,y,c] of tgt){ const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue; ringMarker(psx,psy,Math.atan2(y-ear.y,x-ear.x),CFG.playerR*z+70,c,11,.9); } }
   // ---- crosshair
   if(!p.dead){
