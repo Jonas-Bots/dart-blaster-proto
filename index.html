@@ -98,7 +98,7 @@
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="basement">Basement</button><button class="mapb" data-map="factory">Factory</button><button class="mapb" data-map="docks">Docks</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
   <div class="online" id="online">
     <b>Online</b>
-    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up. The host picks Arena, Extraction, CTF, or Hide &amp; Seek and starts. Bots fill the empty slots. The kit and map above are what you bring in. Hide &amp; Seek ignores the kit.</p>
+    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up. The host picks Arena, Extraction, CTF, Hide &amp; Seek, or Juggernaut and starts. Bots fill the empty slots. The kit and map above are what you bring in. Hide &amp; Seek ignores the kit.</p>
     <div id="netDoor">
       <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
       <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
@@ -116,6 +116,7 @@
       <button type="button" id="netExtract">Extraction</button>
       <button type="button" id="netCtf">CTF</button>
       <button type="button" id="netHns">Hide &amp; Seek</button>
+      <button type="button" id="netJugg">Juggernaut</button>
       <p class="oh" id="netModeHelp"></p>
       <button type="button" id="netLeft">Left team</button>
       <button type="button" class="alt" id="netRight">Right team</button>
@@ -2654,7 +2655,7 @@ function drawHUD(inSmoke,blind){
     const left=net&&game.hnsLeft!=null?game.hnsLeft:ents.filter(e=>e.team===2&&!e.out).length;
     const skLives=net&&game.hnsLives!=null?game.hnsLives:ents.find(e=>e.team===1).lives;
     status = game.hidePhase>0 ? `${p.team===1?'SEEKER':'HIDER'}   Hiding... ${Math.ceil(game.hidePhase)}s` : `${p.team===1?'SEEKER':'HIDER'}   ${mmss(game.limit-(game.time-15))}   Hiders ${left}/10   Seeker lives ${skLives}`; }
-  if(mode==='jugg'){ const J=ents.find(e=>e.jugg); status=(p.jugg?'YOU ARE THE JUGGERNAUT':'JUGGERNAUT')+'   '+mmss(game.limit-game.time)+'   Your points '+p.jpts+'   (first to '+game.goal+')'+(J&&!p.jugg?'   Juggernaut: '+J.name:''); }
+  if(mode==='jugg'){ const J=ents.find(e=>e.jugg); const nm=(J&&J.name)||game.juggName||((game.juggBoard||[]).find(r=>r.jugg)||{}).name||''; status=(p.jugg?'YOU ARE THE JUGGERNAUT':'JUGGERNAUT')+'   '+mmss(game.limit-game.time)+'   Your points '+(p.jpts||0)+'   (first to '+(game.goal||15)+')'+(!p.jugg&&nm?'   Juggernaut: '+nm:''); }
   if(mode==='ctf'){ const st=F=>F.carrier?(F.carrier===p?'YOU HAVE IT':F.carrier.team===p.team?'YOUR TEAM':'ENEMY'):F.atHome?'HOME':'DROPPED'; const my=game.flags[p.team], en=game.flags[3-p.team];
     const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
     status=`CTF R${game.round}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  Your flag ${st(my)}  Enemy flag ${st(en)}`; }
@@ -2687,9 +2688,11 @@ function drawHUD(inSmoke,blind){
     });
     ctx.textAlign='center';
   }
-  if(mode==='jugg'){ const list=[...ents].sort((a,b)=>b.jpts-a.jpts); let rows=list.slice(0,6); if(!rows.includes(p)) rows=rows.slice(0,5).concat([p]);
+  if(mode==='jugg'){ const netBoard=window.NET&&NET.ownsSim&&game.juggBoard&&game.juggBoard.length;
+    let rows; if(netBoard){ const list=game.juggBoard.slice().sort((a,b)=>(b.jpts||0)-(a.jpts||0)); rows=list.slice(0,6); const me=list.find(e=>e.you); if(me&&rows.indexOf(me)<0) rows=rows.slice(0,5).concat([me]); }
+    else { const list=[...ents].sort((a,b)=>(b.jpts||0)-(a.jpts||0)); rows=list.slice(0,6); if(!rows.includes(p)) rows=rows.slice(0,5).concat([p]); }
     const x0=W-200, y0=62; ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,x0,y0,186,24+rows.length*20,10); ctx.fill(); ctx.textAlign='left'; ctx.font='bold 12px system-ui'; ctx.fillStyle='#ffd166'; ctx.fillText('SCORE (Juggernaut tags)',x0+10,y0+17);
-    rows.forEach((e,i)=>{ const y=y0+38+i*20; if(e.jugg) drawCrown(ctx,x0+16,y-4,0.6); ctx.fillStyle=e===p?'#4cc9f0':e.jugg?'#ffd32a':'#fff'; ctx.font=(e===p?'bold ':'')+'13px system-ui'; ctx.fillText(e.name,x0+30,y); ctx.textAlign='right'; ctx.fillText(String(e.jpts),x0+176,y); ctx.textAlign='left'; });
+    rows.forEach((e,i)=>{ const y=y0+38+i*20; const mine=e===p||!!e.you; if(e.jugg) drawCrown(ctx,x0+16,y-4,0.6); ctx.fillStyle=mine?'#4cc9f0':e.jugg?'#ffd32a':'#fff'; ctx.font=(mine?'bold ':'')+'13px system-ui'; ctx.fillText(e.name,x0+30,y); ctx.textAlign='right'; ctx.fillText(String(e.jpts||0),x0+176,y); ctx.textAlign='left'; });
     ctx.textAlign='center'; }
   ctx.textAlign='right'; ctx.fillStyle='#fff8'; ctx.font='12px system-ui';
   ctx.fillText(tacMode()?'WASD · C/Ctrl walk · LMB shoot · RMB aim · Shift dash · Q/E · Space spectate · R restart · Esc':'WASD · LMB shoot · RMB aim · Shift dash · Q/E abilities · R restart · Esc menu',W-14,H-100);

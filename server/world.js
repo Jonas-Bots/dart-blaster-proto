@@ -216,6 +216,7 @@ function __pack(e, full){
     hitFlash: Math.max(0, e.hitFlash || 0), invuln: Math.max(0, e.invuln || 0),
     shieldT: e.shieldT || 0, shieldBreak: e.shieldBreak || 0, flashT: e.flashT || 0, boostT: e.boostT || 0,
     stars: e.human ? 0 : ((e.sk && e.sk.stars) || 0),
+    jugg: !!e.jugg,
   };
   if(full){
     o.gun = e.gun; o.ammo = e.ammo; o.mag = e.mag; o.q = e.q;
@@ -225,6 +226,7 @@ function __pack(e, full){
     o.scanPulses = e.scanPulses || 0; o.burstLeft = e.burstLeft || 0;
     o.tags = e.tags || 0; o.lives = e.lives === Infinity ? null : e.lives;
     o.flag = !!e.flagC; o.out = !!e.out; o.vanish = !!e.vanish;
+    o.jpts = e.jpts || 0;
   }
   if(e.locked && game && game.siteLocked) o.locked = game.siteLocked;
   return o;
@@ -250,9 +252,19 @@ function __assignHumans(specs){
       const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
       applyClass(e, cls, gun);
       if(mode === 'extract' || mode === 'ctf') e.lives = 1;
+      if(mode === 'jugg' && e.jugg){
+        e.jugg = true; e.team = 2;
+        e.maxHp = CFG.juggHp; e.hp = CFG.juggHp;
+        e.mag = (GUNS[e.gun] ? GUNS[e.gun].mag : 10) * 2; e.ammo = e.mag;
+        e.regen = CFG.juggRegen; e.regenT = 0;
+      }
       e.qCd = 0; e.eCd = 0; e.dashCd = 0;
     }
   });
+  if(mode === 'jugg'){
+    const J = ents.find(e => e.jugg);
+    if(J){ game.juggName = J.name; game.msg = J.name + ' is the Juggernaut!'; game.msgT = 2.5; }
+  }
   for(const e of ents) if(!e.human) e.isPlayer = false;
   const lead = ents.find(e => e.human && e.team === (youAttack && youAttack() ? 1 : (mode === 'extract' ? 2 : 1))) || ents.find(e => e.human);
   if(lead){ lead.isPlayer = true; player = lead; }
@@ -365,7 +377,7 @@ function __putPair(p){
 globalThis.__api = {
   begin(opts){
     const map = (opts && MAPS[opts.map]) ? opts.map : 'woods';
-    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf' || opts.mode === 'hns') ? opts.mode : 'arena';
+    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf' || opts.mode === 'hns' || opts.mode === 'jugg') ? opts.mode : 'arena';
     selMap = map;
     if(curMap !== map) loadMap(map);
     const specs = (opts && opts.humans) || [];
@@ -418,6 +430,20 @@ globalThis.__api = {
           ? (mine === 2 ? 'The Seeker ran out of lives!' : 'You ran out of lives.')
           : ("Time's up, " + left + ' hiders survived!');
       result = { win, draw: false, title: win ? 'VICTORY' : 'DEFEAT', sub };
+    } else if(game.over && mode === 'jugg'){
+      let best = 0;
+      for(const e of ents) best = Math.max(best, e.jpts || 0);
+      const top = ents.filter(e => (e.jpts || 0) === best);
+      const mine = viewer.jpts || 0;
+      const win = mine === best && top.length === 1;
+      const draw = mine === best && top.length > 1;
+      const names = top.filter(e => e !== viewer).map(e => e.name).join(', ');
+      const sub = win
+        ? ('You won with ' + best + ' points!')
+        : draw
+          ? ('Tied for first on ' + best + ' points with ' + names + '.')
+          : ((top[0] ? top[0].name : 'Someone') + ' won with ' + best + ' points. You scored ' + mine + '.');
+      result = { win: win, draw: draw, title: draw ? 'DRAW' : (win ? 'VICTORY' : 'DEFEAT'), sub: sub };
     } else if(game.over && (mode === 'extract' || mode === 'ctf')){
       const sw = game.sideWins || {1:0, 2:0};
       const win = sw[mine] > sw[them];
@@ -550,6 +576,12 @@ globalThis.__api = {
         seekerLives: Math.max(0, (ents.find(e => e.team === 1) || {lives:0}).lives || 0),
         msg: game.msgT > 0 ? (game.msg || '') : '',
       } : null,
+      jugg: mode === 'jugg' ? {
+        goal: game.goal || 15,
+        name: (ents.find(e => e.jugg) || {name:''}).name || '',
+        msg: (game.msgT > 0) ? (viewer.jugg ? 'You are the JUGGERNAUT!' : (((ents.find(e => e.jugg) || {name:'Someone'}).name || 'Someone') + ' is the Juggernaut!')) : '',
+        board: ents.map(e => ({ name: e.name || '', jpts: e.jpts || 0, jugg: !!e.jugg, you: e === viewer })),
+      } : null,
     };
   },
   summary(){
@@ -608,6 +640,27 @@ globalThis.__api = {
       counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
     };
   },
+  jugg(){
+    if(mode !== 'jugg' || !game) return null;
+    const J = ents.find(e => e.jugg && !e.dead) || ents.find(e => e.jugg);
+    return {
+      goal: game.goal || 15,
+      limit: game.limit,
+      time: game.time,
+      over: !!game.over,
+      name: J ? J.name : '',
+      id: J && J.netId ? J.netId : null,
+      hp: J ? J.hp : 0,
+      maxHp: J ? J.maxHp : 0,
+      mag: J ? J.mag : 0,
+      ammo: J ? J.ammo : 0,
+      regen: J ? (J.regen || 0) : 0,
+      fireDelay: J ? J.fireDelay : 0,
+      counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
+      living: ents.filter(e => e.jugg && !e.dead).length,
+      points: ents.filter(e => e.human).map(e => ({ id: e.netId, name: e.name, jpts: e.jpts || 0, jugg: !!e.jugg, team: e.team, hp: e.hp, maxHp: e.maxHp, mag: e.mag })),
+    };
+  },
   hns(){
     if(mode !== 'hns' || !game) return null;
     const seeker = ents.find(e => e.team === 1);
@@ -625,6 +678,7 @@ globalThis.__api = {
     return {
       team: e.team, mag: e.mag, ammo: e.ammo, lives: e.lives, hp: e.hp, maxHp: e.maxHp,
       fireDelay: e.fireDelay, coneMul: e.coneMul, regen: e.regen || 0, vanish: !!e.vanish, frozen: !!e.frozen,
+      jugg: !!e.jugg, jpts: e.jpts || 0,
     };
   },
   ctf(){
