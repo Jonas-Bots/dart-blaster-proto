@@ -1,0 +1,171 @@
+'use strict';
+// Private Arena server. One process, one port: the page and the WebSocket.
+// Friends on the same network open http://<this-machine>:<port>/ and join a lobby code.
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
+const { WebSocketServer } = require('ws');
+const { createWorld, ROOT } = require('./world');
+
+const argv = process.argv.slice(2);
+function arg(name, fallback){
+  const i = argv.indexOf(name);
+  if(i >= 0 && argv[i + 1]) return argv[i + 1];
+  return fallback;
+}
+const HOST = arg('--host', process.env.HOST || '0.0.0.0');
+const PORT = Number(arg('--port', process.env.PORT || 8787));
+const TEST = process.env.DART_TEST === '1';
+
+const MIME = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.json': 'application/json',
+  '.css': 'text/css; charset=utf-8',
+  '.ico': 'image/x-icon',
+};
+
+const lobbies = new Map();
+let seq = 1;
+
+function makeCode(){
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let c = '';
+  for(let i = 0; i < 4; i++) c += A[(Math.random() * A.length) | 0];
+  return lobbies.has(c) ? makeCode() : c;
+}
+function send(ws, obj){
+  if(ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify(obj));
+}
+function lobbyView(L, you){
+  return {
+    t: 'lobby', code: L.code, map: L.map, started: L.started,
+    you: { id: you.id, name: you.name, team: you.team },
+    players: L.humans.filter(h => h.ws.readyState === 1).map(h => ({ name: h.name, team: h.team, you: h === you })),
+  };
+}
+function broadcastLobby(L){
+  for(const h of L.humans) send(h.ws, lobbyView(L, h));
+}
+function startMatch(L){
+  if(L.started) return;
+  L.started = true;
+  console.log('starting', L.code);
+  L.world = createWorld();
+  const info = L.world.begin({
+    map: L.map,
+    humans: L.humans.map(h => ({ id: h.id, name: h.name, cls: h.cls, gun: h.gun })),
+  });
+  L.info = info;
+  if(TEST){
+    setTimeout(() => { try { if(L.world) L.world.meet(); } catch(e){ console.error(e); } }, 400);
+  }
+  for(const h of L.humans) send(h.ws, Object.assign({ t: 'start' }, lobbyView(L, h)));
+}
+function dropHuman(L, h){
+  if(L.world) L.world.release(h.id);
+  L.humans = L.humans.filter(x => x !== h);
+  h.ws._lobby = null;
+  if(!L.humans.length){
+    lobbies.delete(L.code);
+    L.world = null;
+    return;
+  }
+  if(!L.started) broadcastLobby(L);
+}
+function addHuman(ws, spec){
+  const h = {
+    ws, id: 'p' + (seq++),
+    name: String(spec.name || 'Player').replace(/[^\w .'-]/g, '').slice(0, 16) || 'Player',
+    cls: spec.cls || 'assault', gun: spec.gun || 'rifle', team: spec.team,
+  };
+  ws._human = h;
+  return h;
+}
+function onMessage(ws, raw){
+  let m;
+  try { m = JSON.parse(raw); } catch(e){ return; }
+  if(!m || typeof m.t !== 'string') return;
+  if(m.t === 'host' && !ws._lobby){
+    const code = makeCode();
+    const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', humans: [], started: false, world: null };
+    const h = addHuman(ws, Object.assign({}, m, { team: 1 }));
+    L.humans.push(h);
+    ws._lobby = L;
+    lobbies.set(code, L);
+    send(ws, lobbyView(L, h));
+    return;
+  }
+  if(m.t === 'join' && !ws._lobby){
+    const code = String(m.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    console.log('join', code);
+    const L = lobbies.get(code);
+    if(!L){ send(ws, { t: 'err', error: 'No lobby with that code.' }); return; }
+    if(L.humans.length >= 2 || L.started){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
+    const h = addHuman(ws, Object.assign({}, m, { team: 2 }));
+    L.humans.push(h);
+    ws._lobby = L;
+    broadcastLobby(L);
+    startMatch(L);
+    return;
+  }
+  const L = ws._lobby;
+  if(!L || !ws._human) return;
+  if(m.t === 'in' && L.world) L.world.input(ws._human.id, m);
+  if(m.t === 'meet' && TEST && L.world){ try { L.world.meet(); } catch(e){ console.error(e); } }
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  let p = decodeURIComponent(url.pathname);
+  if(p === '/') p = '/index.html';
+  if(p.includes('\0') || p.includes('..') || p === '/server' || p.startsWith('/server/')){
+    res.writeHead(404); res.end('not found'); return;
+  }
+  const file = path.normalize(path.join(ROOT, p));
+  if(file !== ROOT && !file.startsWith(ROOT + path.sep)){ res.writeHead(403); res.end('no'); return; }
+  fs.readFile(file, (err, data) => {
+    if(err){ res.writeHead(404); res.end('not found'); return; }
+    const ext = path.extname(file).toLowerCase();
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(data);
+  });
+});
+
+const wss = new WebSocketServer({ server });
+wss.on('connection', ws => {
+  ws.on('message', raw => { try { onMessage(ws, raw.toString()); } catch(e){ console.error('msg', e); } });
+  ws.on('close', () => { if(ws._lobby && ws._human) dropHuman(ws._lobby, ws._human); });
+  ws.on('error', () => {});
+});
+
+let snapAcc = 0;
+setInterval(() => {
+  const dt = 1 / 60;
+  snapAcc += dt;
+  const snapNow = snapAcc >= 1 / 30;
+  if(snapNow) snapAcc = 0;
+  for(const L of lobbies.values()){
+    if(!L.world) continue;
+    try { L.world.step(dt); } catch(e){ console.error('sim', L.code, e); continue; }
+    if(!snapNow) continue;
+    for(const h of L.humans){
+      try {
+        const snap = L.world.snapshot(h.id);
+        if(snap && TEST) snap.humans = L.world.humans();
+        if(snap) send(h.ws, Object.assign({ t: 'snap' }, snap));
+      } catch(e){ console.error('snap', e); }
+    }
+  }
+}, 1000 / 60);
+
+server.listen(PORT, HOST, () => {
+  const shown = HOST === '0.0.0.0' ? '127.0.0.1' : HOST;
+  console.log('Dart Blaster Arena server');
+  console.log('  page   http://' + shown + ':' + PORT + '/');
+  console.log('  socket ws://' + shown + ':' + PORT);
+  console.log('  bind   ' + HOST + ':' + PORT);
+  console.log('Friends on this network use this machine\'s LAN address and port ' + PORT + '.');
+});
