@@ -50,6 +50,15 @@
   #fortRespawn .frcd{font-size:18px;color:#ffd32a;font-weight:700;margin-bottom:14px}
   #fortRespawn .frsub{font-size:13px;opacity:.8;margin:8px 0 6px;text-transform:uppercase;letter-spacing:.6px;font-weight:700}
   #fortRespawn button.cls{font-size:15px;padding:8px 13px;margin:3px}
+  #menu{overflow:auto;justify-content:safe center;padding:20px 12px 28px}
+  .online{margin-top:14px;background:#ffffff10;border:2px solid #ffffff22;border-radius:14px;padding:10px 12px;max-width:980px;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:center}
+  .online b{color:#ffd166}
+  .online .oh{flex-basis:100%;font-size:13px;opacity:.85;margin:0}
+  .online input{font:15px system-ui;padding:8px 10px;border-radius:8px;border:1px solid #ffffff44;background:#1c1f19;color:#fff;width:150px}
+  #netServer{width:230px}
+  #netCode{width:84px;letter-spacing:2px;text-transform:uppercase}
+  #netBig{flex-basis:100%;font-size:32px;letter-spacing:6px;color:#fff;font-weight:800;min-height:1.1em}
+  #netStatus{flex-basis:100%;font-weight:700;color:#ffd166;min-height:1.2em;font-size:14px}
 </style>
 </head>
 <body>
@@ -77,6 +86,17 @@
     <p id="clsDesc"></p></div>
   <div class="classes"><span class="clab">Map</span>
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="basement">Basement</button><button class="mapb" data-map="factory">Factory</button><button class="mapb" data-map="docks">Docks</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
+  <div class="online" id="online">
+    <b>Online Arena</b>
+    <p class="oh">Private server. One person hosts, the other joins the code. You are on opposite teams so you can tag each other. Bots fill the other eight slots. The kit and map above are used.</p>
+    <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
+    <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
+    <button type="button" id="netHost">Host</button>
+    <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Lobby code">
+    <button type="button" class="alt" id="netJoin">Join</button>
+    <div id="netBig"></div>
+    <div id="netStatus"></div>
+  </div>
   <div class="keys">
     <b>WASD</b><span>Move</span><b>LMB</b><span>Shoot</span>
     <b>RMB (hold)</b><span>Aim: accurate, slow, quiet, see further</span><b>Shift</b><span>Dash (3s)</span>
@@ -1377,6 +1397,14 @@ addEventListener('keydown',e=>{
   if(state==='edit'){ edKey(e); return; }
   if(ED.testing&&k==='escape'){ openEditor(true); return; }
   if(state!=='play'){ if(k==='escape'){ showMenu(); } return; }
+  if(window.NET && NET.ownsSim){
+    if(k==='q') NET.poke('q');
+    else if(k==='e') NET.poke('e');
+    else if(e.key==='Shift') NET.poke('dash');
+    else if(k==='escape') showMenu();
+    if(k===' '||k==='tab') e.preventDefault();
+    return;
+  }
   if(k===' ' && tacMode() && player && player.dead){
     const mates=ents.filter(e=>e!==player&&!e.dead&&e.team===player.team);
     if(mates.length){ const i=Math.max(0,mates.indexOf(game.spec)); game.spec=mates[(i+1)%mates.length]; }
@@ -1408,9 +1436,9 @@ document.querySelectorAll('.kb').forEach(b=>b.onclick=()=>setCls(b.dataset.cls))
   setCls(CLASSES[L.c]?L.c:'assault',L.g); }
 function setMap(k){ selMap=k; document.querySelectorAll('.mapb[data-map]').forEach(b=>b.classList.toggle('on',b.dataset.map===k)); }
 document.querySelectorAll('.mapb').forEach(b=>b.onclick=()=>setMap(b.dataset.map));
-document.getElementById('again').onclick=()=>startGame(mode,role);
+document.getElementById('again').onclick=()=>{ if(window.NET && NET.ownsSim){ showMenu(); return; } startGame(mode,role); };
 document.getElementById('toMenu').onclick=()=>{ if(ED.testing) openEditor(true); else showMenu(); };
-function showMenu(){ state='menu'; document.getElementById('over').style.display='none'; document.getElementById('menu').style.display='flex'; const fr=document.getElementById('fortRespawn'); if(fr) fr.style.display='none'; }
+function showMenu(){ if(window.NET && NET.ownsSim) NET.leave(); state='menu'; document.getElementById('over').style.display='none'; document.getElementById('menu').style.display='flex'; const fr=document.getElementById('fortRespawn'); if(fr) fr.style.display='none'; }
 function dirFromKeys(){ let x=0,y=0; if(keys.w)y--; if(keys.s)y++; if(keys.a)x--; if(keys.d)x++; return {x,y}; }
 function screenToWorld(sx,sy){ return {x:(sx-W/2)/cam.zoom+cam.x, y:(sy-H/2)/cam.zoom+cam.y}; }
 
@@ -2587,7 +2615,8 @@ function drawHUD(inSmoke,blind){
   ctx.textAlign='center'; ctx.font='bold 17px system-ui';
   const mmss=t=>{ t=Math.max(0,Math.ceil(t)); return `${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`; };
   let status='';
-  if(mode==='arena') status=`ARENA 5v5   ${mmss(game.limit-game.time)}   Your team ${game.tags[1]}  vs  ${game.tags[2]}   (first to ${game.tagGoal})   Your tags ${game.score}`;
+  if(mode==='arena'){ const mine=(player&&player.team)||1, them=mine===1?2:1; const lobby=(window.NET&&NET.ownsSim&&NET.code)?('   lobby '+NET.code):'';
+    status=`ARENA 5v5   ${mmss(game.limit-game.time)}   Your team ${game.tags[mine]}  vs  ${game.tags[them]}   (first to ${game.tagGoal})   Your tags ${game.score}${lobby}`; }
   if(mode==='extract'){ const A=artifact; const st=A.carrier?(A.carrier===p?'YOU HAVE IT':A.carrier.team===p.team?'ALLY HAS IT':'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
     const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
     const site=game.siteLocked?('SITE '+game.siteLocked+' LOCKED'):(playerSiteChoice()?('heading '+playerSiteChoice()):'choose B or C');
@@ -2814,14 +2843,33 @@ let last=performance.now();
 function frame(now){
   const dt=Math.min(0.033,(now-last)/1000); last=now;
   if(state==='edit'){ edUpdate(dt); edRender(); requestAnimationFrame(frame); return; }
-  if(state==='play') update(dt);
-  else if(state==='over') { update(dt*0.3); }
+  if(state==='play'){ if(window.NET && NET.ownsSim) NET.tick(dt); else update(dt); }
+  else if(state==='over') { if(window.NET && NET.ownsSim) NET.tick(dt); else update(dt*0.3); }
   render();
   requestAnimationFrame(frame);
 }
+window.DART={
+  get state(){return state}, set state(v){state=v},
+  get mode(){return mode}, set mode(v){mode=v},
+  get player(){return player}, set player(v){player=v},
+  get ents(){return ents}, set ents(v){ents=v},
+  get darts(){return darts}, set darts(v){darts=v},
+  get smokes(){return smokes}, set smokes(v){smokes=v},
+  get pickups(){return pickups}, set pickups(v){pickups=v},
+  get grenades(){return grenades}, set grenades(v){grenades=v},
+  get scanners(){return scanners}, set scanners(v){scanners=v},
+  get boosters(){return boosters}, set boosters(v){boosters=v},
+  get cares(){return cares}, set cares(v){cares=v},
+  get sounds(){return sounds}, set sounds(v){sounds=v},
+  get popups(){return popups}, set popups(v){popups=v},
+  get game(){return game}, get keys(){return keys}, get mouse(){return mouse}, get cam(){return cam},
+  get W(){return W}, get H(){return H}, get selMap(){return selMap}, get playerClass(){return playerClass}, get playerGun(){return playerGun},
+  TEAMCOL, screenToWorld, followCam, loadMap, drawFloor, showMenu,
+};
 // menu backdrop: a quiet arena
 startGame('arena'); state='menu'; document.getElementById('menu').style.display='flex';
 requestAnimationFrame(frame);
 </script>
+<script src="mp.js"></script>
 </body>
 </html>

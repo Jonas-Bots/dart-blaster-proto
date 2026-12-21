@@ -1,0 +1,12 @@
+{
+  "name": "dart-blaster-server",
+  "private": true,
+  "description": "Authoritative Arena server for Dart Blaster. Runs the same game script as index.html.",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node selftest.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.3"
+  }
+}
