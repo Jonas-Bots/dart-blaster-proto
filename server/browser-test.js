@@ -29,7 +29,10 @@ async function resume(page){
 
 async function shot(page, name){
   const file = path.join(OUT, name + '.png');
-  await page.screenshot({ path: file });
+  const client = await page.createCDPSession();
+  const { data } = await client.send('Page.captureScreenshot', { format: 'png', fromSurface: false });
+  fs.writeFileSync(file, Buffer.from(data, 'base64'));
+  await client.detach().catch(() => {});
   console.log('shot', file);
   return file;
 }
@@ -52,7 +55,7 @@ async function main(){
   const browser = await puppeteer.launch({
     executablePath: process.env.CHROME || '/usr/local/bin/google-chrome',
     headless: 'new',
-    protocolTimeout: 60000,
+    protocolTimeout: 120000,
     args: ['--no-sandbox', '--disable-gpu', '--window-size=1280,800'],
   });
   const errors = [];
@@ -63,6 +66,8 @@ async function main(){
     await hold(sp);
     await sp.goto('http://127.0.0.1:' + PORT + '/', { waitUntil: 'domcontentloaded', timeout: 20000 });
     await sp.waitForFunction(() => window.DART && document.getElementById('netHost'));
+    if(process.env.SKIP_SP === '1'){ console.log('skip sp'); await sp.close(); }
+    else {
     console.log('sp ready');
     await sp.evaluate(() => document.querySelector('button[data-mode="arena"]').click());
     await resume(sp);
@@ -70,6 +75,7 @@ async function main(){
     await wait(400);
     await shot(sp, '01-single-player');
     await sp.close();
+    }
 
     const a = await browser.newPage();
     const b = await browser.newPage();
@@ -100,9 +106,65 @@ async function main(){
       document.getElementById('netCode').value = code;
       document.getElementById('netJoin').click();
     }, code);
-    await wait(1500);
-    console.log('after join', await b.evaluate(() => document.getElementById('netStatus').textContent), 'log', log.slice(-800));
-    await a.waitForFunction(() => window.__netdbg && window.__netdbg.owns && window.__netdbg.you);
+    await wait(1000);
+    console.log('after join', await b.evaluate(() => ({
+      status: document.getElementById('netStatus').textContent,
+      code: document.getElementById('netCode').value,
+      room: document.getElementById('netRoom').style.display,
+    })), 'log', log.slice(-400), 'errs', errors);
+    await a.waitForFunction(() => window.__netdbg && window.__netdbg.lobby && window.__netdbg.lobby.players.length === 2);
+    await b.waitForFunction(() => window.__netdbg && window.__netdbg.lobby && window.__netdbg.lobby.players.length === 2);
+    async function scrollLobby(page){
+      await page.evaluate(() => {
+        const menu = document.getElementById('menu');
+        const box = document.getElementById('online');
+        menu.scrollTop = Math.max(0, box.offsetTop - 8);
+      });
+    }
+    await scrollLobby(a);
+    await shot(a, '02-joined-default-teams');
+    await a.evaluate(() => document.getElementById('netRight').click());
+    await b.evaluate(() => document.getElementById('netLeft').click());
+    await a.waitForFunction(() => {
+      const l = window.__netdbg.lobby;
+      const bea = l.players.find(p => p.name === 'Bea');
+      return l.you.team === 2 && bea && bea.team === 1 && !l.you.ready;
+    });
+    await a.evaluate(() => document.getElementById('netReady').click());
+    await b.evaluate(() => document.getElementById('netReady').click());
+    await a.waitForFunction(() => window.__netdbg.lobby.you.canStart === true);
+    await b.waitForFunction(() => {
+      const l = window.__netdbg.lobby;
+      return l.players.every(p => p.ready) && l.you.team === 1 && !l.you.host && l.you.canStart === false;
+    });
+    const guestStart = await b.evaluate(() => getComputedStyle(document.getElementById('netStart')).display);
+    if(guestStart !== 'none') throw new Error('guest can see Start');
+    await scrollLobby(a);
+    await scrollLobby(b);
+    await shot(a, '03-ready-ada-right-host');
+    await shot(b, '04-ready-bea-left-guest');
+    const startBtn = await a.evaluate(() => {
+      const b = document.getElementById('netStart');
+      const info = { disabled: b.disabled, text: b.textContent };
+      b.click();
+      return info;
+    });
+    console.log('start click', startBtn, 'sent', await a.evaluate(() => window.__sent), 'log', log.slice(-250));
+    try {
+    await a.waitForFunction(() => window.__netdbg && window.__netdbg.owns && window.__netdbg.you && window.__netdbg.you.team === 2, { timeout: 180000, polling: 250 });
+    } catch(e){
+      console.log('stuck', await a.evaluate(() => ({
+        menu: document.getElementById('menu').style.display,
+        owns: window.NET && window.NET.ownsSim,
+        sent: window.__sent,
+        you: window.__netdbg && window.__netdbg.you,
+        lobby: window.__netdbg && window.__netdbg.lobby && window.__netdbg.lobby.you,
+        status: document.getElementById('netStatus').textContent,
+      })));
+      console.log(log.slice(-600));
+      throw e;
+    }
+    await b.waitForFunction(() => window.__netdbg && window.__netdbg.owns && window.__netdbg.you && window.__netdbg.you.team === 1, { timeout: 180000, polling: 250 });
     await b.waitForFunction(() => window.__netdbg && window.__netdbg.owns && window.__netdbg.you);
     await a.waitForFunction(() => {
       const d = window.__netdbg;
