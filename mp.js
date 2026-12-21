@@ -96,18 +96,22 @@
     if(right) right.classList.toggle('on', you.team === 2);
     if(ready) ready.textContent = you.ready ? 'Not ready' : 'Ready';
     if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart;
-      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : m.mode === 'hns' ? 'Start Hide & Seek' : m.mode === 'jugg' ? 'Start Juggernaut' : 'Start Arena'; }
-    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), hnsB = $('netHns'), juggB = $('netJugg'), help = $('netModeHelp');
-    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf' && m.mode !== 'hns' && m.mode !== 'jugg'); arenaB.style.display = you.host ? '' : 'none'; }
+      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : m.mode === 'hns' ? 'Start Hide & Seek' : m.mode === 'jugg' ? 'Start Juggernaut' : m.mode === 'fort' ? 'Start Defend the Fort' : 'Start Arena'; }
+    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), hnsB = $('netHns'), juggB = $('netJugg'), fortB = $('netFort'), help = $('netModeHelp');
+    const notArena = m.mode === 'extract' || m.mode === 'ctf' || m.mode === 'hns' || m.mode === 'jugg' || m.mode === 'fort';
+    if(arenaB){ arenaB.classList.toggle('on', !notArena); arenaB.style.display = you.host ? '' : 'none'; }
     if(extractB){ extractB.classList.toggle('on', m.mode === 'extract'); extractB.style.display = you.host ? '' : 'none'; }
     if(ctfB){ ctfB.classList.toggle('on', m.mode === 'ctf'); ctfB.style.display = you.host ? '' : 'none'; }
     if(hnsB){ hnsB.classList.toggle('on', m.mode === 'hns'); hnsB.style.display = you.host ? '' : 'none'; }
     if(juggB){ juggB.classList.toggle('on', m.mode === 'jugg'); juggB.style.display = you.host ? '' : 'none'; }
+    if(fortB){ fortB.classList.toggle('on', m.mode === 'fort'); fortB.style.display = you.host ? '' : 'none'; }
     const leftH = document.querySelector('.netcol h3.left');
     const rightH = document.querySelector('.netcol h3.right');
-    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : m.mode === 'hns' ? 'LEFT · SEEKER' : m.mode === 'jugg' ? 'LEFT · HUNTERS' : 'LEFT TEAM';
-    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : m.mode === 'hns' ? 'RIGHT · HIDERS' : m.mode === 'jugg' ? 'RIGHT · JUGGERNAUT' : 'RIGHT TEAM';
-    if(help) help.textContent = m.mode === 'jugg'
+    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : m.mode === 'hns' ? 'LEFT · SEEKER' : m.mode === 'jugg' ? 'LEFT · HUNTERS' : m.mode === 'fort' ? 'LEFT · DEFEND' : 'LEFT TEAM';
+    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : m.mode === 'hns' ? 'RIGHT · HIDERS' : m.mode === 'jugg' ? 'RIGHT · JUGGERNAUT' : m.mode === 'fort' ? 'RIGHT · WAVES' : 'RIGHT TEAM';
+    if(help) help.textContent = m.mode === 'fort'
+      ? 'Defend the Fort. Left defends (up to 3). The right side is the attacking waves, which are toy bots. Heal inside the point. The fort falls at 20 damage. Bots fill empty defender slots.'
+      : m.mode === 'jugg'
       ? 'Juggernaut. Left hunts (up to 10). Right starts as the Juggernaut (1 player): 10 HP, double darts, double fire rate, a point per tag. Tag the Juggernaut to become it. First to 15, or the most points after 4:00. Bots fill the rest.'
       : m.mode === 'hns'
       ? 'Hide & Seek. Left is the Seeker (1 player, 10 lives, long sight). Right is the Hiders (up to 10, 1 life, 1 dart). 15 seconds to hide. Bots fill the rest.'
@@ -148,7 +152,7 @@
   function beginMatch(map, mode){
     NET.ownsSim = true;
     shownOver = false;
-    const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' || mode === 'jugg' ? mode : 'arena';
+    const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' || mode === 'jugg' || mode === 'fort' ? mode : 'arena';
     D.mode = playMode;
     if(playMode === 'jugg' && D.game){
       D.game.goal = 15;
@@ -178,7 +182,8 @@
     e.isPlayer = !!you;
     e.sk = (!you && !e.human && e.stars) ? { stars: e.stars } : null;
     e.lives = e.lives == null ? Infinity : e.lives;
-    e.vanish = false; e.jugg = D.mode === 'jugg' && !!e.jugg; e.jpts = e.jpts || 0; e.flagC = null; e.walking = !!e.walking; e.enemyType = null;
+    e.vanish = false; e.jugg = D.mode === 'jugg' && !!e.jugg; e.jpts = e.jpts || 0; e.flagC = null; e.walking = !!e.walking;
+    e.enemyType = e.enemyType || null;
     if(D.mode === 'hns'){
       e.color = you ? D.TEAMCOL.me : (e.team === 1 ? D.TEAMCOL.seeker : D.TEAMCOL.hider);
       e.vanish = e.team === 1;
@@ -305,6 +310,16 @@
       g.msg = x.msg || '';
       g.msgT = x.msg ? 2 : 0;
     }
+    if(m.fort){
+      const x = m.fort;
+      g.fort = {
+        x: x.x, y: x.y, hp: x.hp, maxHp: x.maxHp, hitFlash: x.hitFlash || 0,
+        wave: x.wave || 1, enemies: x.enemies, roster: x.roster || null,
+      };
+      g.msg = x.msg || '';
+      g.msgT = x.msg ? 2 : 0;
+      syncNetFort(!!(m.you && m.you.dead), m.you ? m.you.respawnT : 0, !!m.over);
+    } else syncNetFort(false, 0, true);
     lastHumans = m.humans || lastHumans;
     D.followCam(1 / 60);
     if(m.over && m.result && !shownOver){
@@ -350,6 +365,8 @@
       tx: mw.x, ty: mw.y,
       q: !!NET.edge.q, e: !!NET.edge.e, dash: !!NET.edge.dash, spec: !!NET.edge.spec,
       walk: !!(keys.c || keys.control),
+      cls: (D.mode === 'fort' && p.dead) ? D.playerClass : '',
+      gun: (D.mode === 'fort' && p.dead) ? D.playerGun : '',
     };
     NET.edge.q = NET.edge.e = NET.edge.dash = NET.edge.spec = false;
     ws.send(JSON.stringify(msg));
@@ -376,6 +393,7 @@
       hnsLeft: g ? g.hnsLeft : null,
       you: p ? { name: p.name, team: p.team, hp: p.hp, x: p.x, y: p.y, tags: g ? g.score : 0, jugg: !!p.jugg, jpts: p.jpts || 0 } : null,
       juggName: g ? (g.juggName || '') : '',
+      fort: g && g.fort ? { hp: g.fort.hp, max: g.fort.maxHp, wave: g.fort.wave, enemies: g.fort.enemies, x: g.fort.x, y: g.fort.y } : null,
       tags: g ? g.tags : null,
       ents: ents,
       camx: D.cam.x, camy: D.cam.y, zoom: D.cam.zoom, W: D.W, H: D.H,
@@ -406,4 +424,20 @@
   if(hnsBtn) hnsBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'hns' }); };
   const juggBtn = $('netJugg');
   if(juggBtn) juggBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'jugg' }); };
+  const fortBtn = $('netFort');
+  if(fortBtn) fortBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'fort' }); };
+  function syncNetFort(dead, respawnT, over){
+    const el = $('fortRespawn');
+    if(!el) return;
+    const show = D.mode === 'fort' && dead && !over;
+    if(show){
+      if(el.style.display !== 'flex'){
+        el.style.display = 'flex';
+        if(typeof renderFortRespawnGuns === 'function') renderFortRespawnGuns();
+        document.querySelectorAll('.frkb').forEach(function(b){ b.classList.toggle('on', b.dataset.frcls === D.playerClass); });
+      }
+      const cd = $('frCd');
+      if(cd) cd.textContent = 'Respawning in ' + Math.max(0, respawnT || 0).toFixed(1) + 's';
+    } else if(el.style.display !== 'none') el.style.display = 'none';
+  }
 })();

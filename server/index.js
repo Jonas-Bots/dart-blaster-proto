@@ -44,9 +44,10 @@ function teamCap(L, team){
   if(L.mode === 'extract') return 3;
   if(L.mode === 'hns') return team === 1 ? 1 : 10;
   if(L.mode === 'jugg') return team === 2 ? 1 : 10;
+  if(L.mode === 'fort') return team === 1 ? 3 : 0;
   return 5;
 }
-function gameMode(v){ return v === 'extract' || v === 'ctf' || v === 'hns' || v === 'jugg' ? v : 'arena'; }
+function gameMode(v){ return v === 'extract' || v === 'ctf' || v === 'hns' || v === 'jugg' || v === 'fort' ? v : 'arena'; }
 function lobbyView(L, you){
   const ready = allReady(L);
   return {
@@ -81,7 +82,7 @@ function startMatch(L){
         if(!L.world) return;
         if(L.mode === 'ctf' && L.world.plantCtf) L.world.plantCtf();
         else if(L.mode === 'extract' && L.world.plantExtract) L.world.plantExtract();
-        else if(L.mode !== 'hns' && L.mode !== 'jugg') L.world.meet();
+        else if(L.mode !== 'hns' && L.mode !== 'jugg' && L.mode !== 'fort') L.world.meet();
       } catch(e){ console.error(e); }
     }, 400);
   }
@@ -138,7 +139,7 @@ function onMessage(ws, raw){
     const L = lobbies.get(code);
     if(!L){ send(ws, { t: 'err', error: 'No lobby with that code.' }); return; }
     if(L.started){ send(ws, { t: 'err', error: 'That match has already started.' }); return; }
-    const maxPlayers = L.mode === 'extract' ? 6 : (L.mode === 'hns' || L.mode === 'jugg') ? 11 : 10;
+    const maxPlayers = L.mode === 'extract' ? 6 : (L.mode === 'hns' || L.mode === 'jugg') ? 11 : L.mode === 'fort' ? 3 : 10;
     if(L.humans.length >= maxPlayers){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
     const n1 = teamCount(L, 1), n2 = teamCount(L, 2);
     const c1 = teamCap(L, 1), c2 = teamCap(L, 2);
@@ -156,7 +157,10 @@ function onMessage(ws, raw){
   if(m.t === 'team' && !L.started){
     const team = m.team === 2 ? 2 : m.team === 1 ? 1 : 0;
     if(!team) return;
-    if(teamCount(L, team, ws._human) >= teamCap(L, team)){ send(ws, { t: 'err', error: 'That team is full.' }); return; }
+    if(teamCount(L, team, ws._human) >= teamCap(L, team)){
+      send(ws, { t: 'err', error: L.mode === 'fort' && team === 2 ? 'Players defend the fort. The waves are toy bots.' : 'That team is full.' });
+      return;
+    }
     applyKit(ws._human, m);
     if(ws._human.team !== team){ ws._human.team = team; ws._human.ready = false; }
     broadcastLobby(L);
@@ -192,10 +196,12 @@ function onMessage(ws, raw){
     return;
   }
   if(m.t === 'in' && L.world) L.world.input(ws._human.id, m);
-  if((m.t === 'meet' || m.t === 'separate' || m.t === 'park') && TEST && L.world){
+  if((m.t === 'meet' || m.t === 'separate' || m.t === 'park' || m.t === 'plant' || m.t === 'reveal') && TEST && L.world){
     try {
       if(m.t === 'park' && L.world.parkBots) L.world.parkBots();
       else if(m.t === 'separate' && L.world.separate) L.world.separate();
+      else if(m.t === 'plant' && L.world.plantFort) L.world.plantFort();
+      else if(m.t === 'reveal' && L.world.revealFort) L.world.revealFort();
       else if(m.t === 'meet') L.world.meet();
     } catch(e){ console.error(e); }
   }
