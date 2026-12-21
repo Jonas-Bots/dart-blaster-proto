@@ -96,16 +96,19 @@
     if(right) right.classList.toggle('on', you.team === 2);
     if(ready) ready.textContent = you.ready ? 'Not ready' : 'Ready';
     if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart;
-      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : 'Start Arena'; }
-    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), help = $('netModeHelp');
-    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf'); arenaB.style.display = you.host ? '' : 'none'; }
+      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : m.mode === 'hns' ? 'Start Hide & Seek' : 'Start Arena'; }
+    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), hnsB = $('netHns'), help = $('netModeHelp');
+    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf' && m.mode !== 'hns'); arenaB.style.display = you.host ? '' : 'none'; }
     if(extractB){ extractB.classList.toggle('on', m.mode === 'extract'); extractB.style.display = you.host ? '' : 'none'; }
     if(ctfB){ ctfB.classList.toggle('on', m.mode === 'ctf'); ctfB.style.display = you.host ? '' : 'none'; }
+    if(hnsB){ hnsB.classList.toggle('on', m.mode === 'hns'); hnsB.style.display = you.host ? '' : 'none'; }
     const leftH = document.querySelector('.netcol h3.left');
     const rightH = document.querySelector('.netcol h3.right');
-    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : 'LEFT TEAM';
-    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : 'RIGHT TEAM';
-    if(help) help.textContent = m.mode === 'ctf'
+    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : m.mode === 'hns' ? 'LEFT · SEEKER' : 'LEFT TEAM';
+    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : m.mode === 'hns' ? 'RIGHT · HIDERS' : 'RIGHT TEAM';
+    if(help) help.textContent = m.mode === 'hns'
+      ? 'Hide & Seek. Left is the Seeker (1 player, 10 lives, long sight). Right is the Hiders (up to 10, 1 life, 1 dart). 15 seconds to hide. Bots fill the rest.'
+      : m.mode === 'ctf'
       ? 'Capture the Flag. 5v5, one life. Steal the enemy flag, bring it to your camp, and hold it there for 10 seconds. Camps swap after round 3.'
       : m.mode === 'extract'
       ? 'Extraction. Left team attacks (up to 3). Right team defends (up to 3, plus a bot). One life. After round 3 the sides swap.'
@@ -142,8 +145,14 @@
   function beginMatch(map, mode){
     NET.ownsSim = true;
     shownOver = false;
-    const playMode = mode === 'extract' || mode === 'ctf' ? mode : 'arena';
+    const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' ? mode : 'arena';
     D.mode = playMode;
+    if(playMode === 'hns' && D.game){
+      D.game.hidePhase = 15;
+      D.game.hnsLeft = 10;
+      D.game.hnsLives = 10;
+      D.game.limit = 240;
+    }
     $('menu').style.display = 'none';
     $('over').style.display = 'none';
     D.state = 'play';
@@ -161,6 +170,11 @@
     e.sk = (!you && !e.human && e.stars) ? { stars: e.stars } : null;
     e.lives = e.lives == null ? Infinity : e.lives;
     e.vanish = false; e.jugg = false; e.flagC = null; e.walking = !!e.walking; e.enemyType = null;
+    if(D.mode === 'hns'){
+      e.color = you ? D.TEAMCOL.me : (e.team === 1 ? D.TEAMCOL.seeker : D.TEAMCOL.hider);
+      e.vanish = e.team === 1;
+      e.out = !!e.out;
+    }
     if(typeof e.locked === 'string' && typeof zone !== 'undefined' && zone[e.locked]) e.locked = zone[e.locked];
     e.scanPulses = e.scanPulses || 0; e.burstLeft = e.burstLeft || 0;
     e.qdShots = e.qdShots || 0; e.infT = e.infT || 0; e.boosted = !!e.boosted;
@@ -266,6 +280,14 @@
       });
       you.flagC = m.you && m.you.flag ? (you.flagC || {}) : null;
     }
+    if(m.hns){
+      const x = m.hns;
+      g.hidePhase = x.hidePhase || 0;
+      g.hnsLeft = x.hidersLeft || 0;
+      g.hnsLives = x.seekerLives || 0;
+      g.msg = x.msg || '';
+      g.msgT = x.msg ? 2 : 0;
+    }
     lastHumans = m.humans || lastHumans;
     D.followCam(1 / 60);
     if(m.over && m.result && !shownOver){
@@ -333,6 +355,8 @@
       mode: D.mode,
       site: g && g.siteLocked, hold: g && g.hold,
       flags: g && g.flags ? [1, 2].map(function(t){ const F = g.flags[t]; return F ? { team: t, hidden: !!F.hidden, atHome: !!F.atHome } : null; }) : null,
+      hidePhase: g ? g.hidePhase : 0,
+      hnsLeft: g ? g.hnsLeft : null,
       you: p ? { name: p.name, team: p.team, hp: p.hp, x: p.x, y: p.y, tags: g ? g.score : 0 } : null,
       tags: g ? g.tags : null,
       ents: ents,
@@ -360,4 +384,6 @@
   $('netArena').onclick = function(){ sendLobby({ t: 'mode', mode: 'arena' }); };
   $('netExtract').onclick = function(){ sendLobby({ t: 'mode', mode: 'extract' }); };
   $('netCtf').onclick = function(){ sendLobby({ t: 'mode', mode: 'ctf' }); };
+  const hnsBtn = $('netHns');
+  if(hnsBtn) hnsBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'hns' }); };
 })();
