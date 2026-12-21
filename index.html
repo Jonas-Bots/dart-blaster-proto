@@ -98,7 +98,7 @@
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="basement">Basement</button><button class="mapb" data-map="factory">Factory</button><button class="mapb" data-map="docks">Docks</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
   <div class="online" id="online">
     <b>Online</b>
-    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up. The host picks Arena, Extraction, CTF, Hide &amp; Seek, or Juggernaut and starts. Bots fill the empty slots. The kit and map above are what you bring in. Hide &amp; Seek ignores the kit.</p>
+    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up. The host picks Arena, Extraction, CTF, Hide &amp; Seek, Juggernaut, or Defend the Fort and starts. Bots fill the empty slots. The kit and map above are what you bring in. Hide &amp; Seek ignores the kit. Defend the Fort plays on the fort map.</p>
     <div id="netDoor">
       <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
       <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
@@ -117,6 +117,7 @@
       <button type="button" id="netCtf">CTF</button>
       <button type="button" id="netHns">Hide &amp; Seek</button>
       <button type="button" id="netJugg">Juggernaut</button>
+      <button type="button" id="netFort">Defend the Fort</button>
       <p class="oh" id="netModeHelp"></p>
       <button type="button" id="netLeft">Left team</button>
       <button type="button" class="alt" id="netRight">Right team</button>
@@ -2659,7 +2660,7 @@ function drawHUD(inSmoke,blind){
   if(mode==='ctf'){ const st=F=>F.carrier?(F.carrier===p?'YOU HAVE IT':F.carrier.team===p.team?'YOUR TEAM':'ENEMY'):F.atHome?'HOME':'DROPPED'; const my=game.flags[p.team], en=game.flags[3-p.team];
     const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
     status=`CTF R${game.round}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  Your flag ${st(my)}  Enemy flag ${st(en)}`; }
-  if(mode==='fort' && game.fort){ const F=game.fort, left=ents.filter(e=>e.team===2&&!e.dead).length;
+  if(mode==='fort' && game.fort){ const F=game.fort, left=F.enemies!=null?F.enemies:ents.filter(e=>e.team===2&&!e.dead).length;
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   { const bw=Math.max(400,ctx.measureText(status).width+40); ctx.fillStyle='rgba(0,0,0,.55)'; roundRect(ctx,W/2-bw/2,10,bw,40,12); ctx.fill(); }
   ctx.fillStyle='#ffd32a'; ctx.fillText(status,W/2,36);
@@ -2673,13 +2674,13 @@ function drawHUD(inSmoke,blind){
     ctx.fillStyle='#fff'; ctx.fillText(txt,W/2,81);
   }
   if(mode==='fort' && game.fort){
-    const defs=ents.filter(e=>e.team===1), x0=W-218, y0=62;
+    const F=game.fort, defs=F.roster||ents.filter(e=>e.team===1), x0=W-218, y0=62;
     ctx.fillStyle='rgba(0,0,0,.58)'; roundRect(ctx,x0,y0,204,24+defs.length*22,10); ctx.fill();
     ctx.textAlign='left'; ctx.font='bold 12px system-ui'; ctx.fillStyle='#ffd166'; ctx.fillText('DEFENDERS ('+defs.length+')',x0+10,y0+17);
     defs.forEach((e,i)=>{
-      const y=y0+38+i*22, cn=CLASSES[e.cls]?CLASSES[e.cls].name:e.cls;
-      ctx.fillStyle=e===p?'#4cc9f0':e.dead?'#ff6b6b':'#fff';
-      ctx.font=(e===p?'bold ':'')+'12.5px system-ui';
+      const y=y0+38+i*22, cn=CLASSES[e.cls]?CLASSES[e.cls].name:e.cls, mine=e===p||!!e.you;
+      ctx.fillStyle=mine?'#4cc9f0':e.dead?'#ff6b6b':'#fff';
+      ctx.font=(mine?'bold ':'')+'12.5px system-ui';
       ctx.fillText(e.name+' ('+cn+')',x0+10,y);
       ctx.textAlign='right';
       ctx.fillStyle=e.dead?'#ffd32a':'#7bed9f';

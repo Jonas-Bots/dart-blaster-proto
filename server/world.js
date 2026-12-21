@@ -104,6 +104,11 @@ globalThis.__NETPLAY = true;
 function updateHuman(s, dt){
   const inp = s.input || (s.input = {});
   if(s.dead){
+    if(mode === 'fort' && inp.cls && CLASSES[inp.cls]){
+      s._fortCls = inp.cls;
+      const guns = CLASSES[inp.cls].guns;
+      s._fortGun = guns.includes(inp.gun) ? inp.gun : guns[0];
+    }
     if(tacMode()) return;
     if(!s.out){ s.respawnT -= dt; if(s.respawnT <= 0) respawn(s); }
     return;
@@ -132,6 +137,16 @@ function updateHuman(s, dt){
   moveEnt(s, mx, my, dt);
   if(inp.fire) shoot(s);
 }
+const __respawn = respawn;
+respawn = function(s){
+  const keep = (mode === 'fort' && s.human) ? { cls: s._fortCls || s.cls, gun: s._fortGun || s.gun } : null;
+  __respawn(s);
+  if(keep && CLASSES[keep.cls]){
+    const gun = CLASSES[keep.cls].guns.includes(keep.gun) ? keep.gun : CLASSES[keep.cls].guns[0];
+    applyClass(s, keep.cls, gun);
+    s.healT = 0;
+  }
+};
 function __byNet(id){ return ents.find(e => e.netId === id) || null; }
 function __revive(e){
   e.dead = false; e.out = false; e.hp = e.maxHp; e.ammo = e.mag; e.vx = e.vy = 0; e.invuln = 0; e.dashT = 0;
@@ -175,7 +190,14 @@ function __specEnt(viewer){
 function __hnsBlind(viewer){
   return mode === 'hns' && game && game.hidePhase > 0 && viewer && viewer.team === 1;
 }
+function __fortSees(x, y){
+  if(mode !== 'fort' || !game || !game.fort) return false;
+  const F = game.fort;
+  if(dist2(F.x, F.y, x, y) > 390 * 390) return false;
+  return lineOfSight(F.x, F.y, x, y);
+}
 function __pointSeen(viewer, x, y){
+  if(mode === 'fort' && __fortSees(x, y)) return true;
   if(mode === 'hns'){
     if(!viewer || viewer.dead || __hnsBlind(viewer)) return false;
     if(dist2(viewer.x, viewer.y, x, y) < 70 * 70) return true;
@@ -191,6 +213,19 @@ function __pointSeen(viewer, x, y){
   return __teamSees(viewer, {x, y, dead:false});
 }
 function __enemySeen(viewer, other){
+  if(mode === 'fort'){
+    if(!other || other.dead || !viewer) return false;
+    if(!isFoe(viewer, other)) return true;
+    if(!viewer.dead && __teamSees(viewer, other)) return true;
+    if(viewer.dead){
+      for(const a of ents){
+        if(a.dead || isFoe(a, viewer)) continue;
+        if(__eyeSees(a, other)) return true;
+      }
+      if(__deviceSees(viewer, other)) return true;
+    }
+    return __fortSees(other.x, other.y);
+  }
   if(mode === 'hns'){
     if(!other || other.dead) return false;
     if(!isFoe(viewer, other)) return true;
@@ -217,6 +252,8 @@ function __pack(e, full){
     shieldT: e.shieldT || 0, shieldBreak: e.shieldBreak || 0, flashT: e.flashT || 0, boostT: e.boostT || 0,
     stars: e.human ? 0 : ((e.sk && e.sk.stars) || 0),
     jugg: !!e.jugg,
+    enemyType: e.enemyType || null,
+    radius: e.radius || 0,
   };
   if(full){
     o.gun = e.gun; o.ammo = e.ammo; o.mag = e.mag; o.q = e.q;
@@ -237,6 +274,7 @@ function __assignHumans(specs){
   const flip = mode === 'extract' && game && game.swapped;
   (specs || []).forEach((spec, i) => {
     let team = spec.team === 1 || spec.team === 2 ? spec.team : (i === 0 ? 1 : 2);
+    if(mode === 'fort') team = 1;
     if(flip) team = team === 1 ? 2 : 1;
     const e = ents.find(x => x.team === team && !x.human);
     if(!e) return;
@@ -259,8 +297,16 @@ function __assignHumans(specs){
         e.regen = CFG.juggRegen; e.regenT = 0;
       }
       e.qCd = 0; e.eCd = 0; e.dashCd = 0;
+      if(mode === 'fort'){ e._fortCls = e.cls; e._fortGun = e.gun; }
     }
   });
+  if(mode === 'fort'){
+    const defs = ents.filter(e => e.team === 1);
+    if(!defs.some(e => e.cls === 'support')){
+      const bot = defs.find(e => !e.human);
+      if(bot) applyClass(bot, 'support');
+    }
+  }
   if(mode === 'jugg'){
     const J = ents.find(e => e.jugg);
     if(J){ game.juggName = J.name; game.msg = J.name + ' is the Juggernaut!'; game.msgT = 2.5; }
@@ -377,7 +423,7 @@ function __putPair(p){
 globalThis.__api = {
   begin(opts){
     const map = (opts && MAPS[opts.map]) ? opts.map : 'woods';
-    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf' || opts.mode === 'hns' || opts.mode === 'jugg') ? opts.mode : 'arena';
+    const modeName = opts && (opts.mode === 'extract' || opts.mode === 'ctf' || opts.mode === 'hns' || opts.mode === 'jugg' || opts.mode === 'fort') ? opts.mode : 'arena';
     selMap = map;
     if(curMap !== map) loadMap(map);
     const specs = (opts && opts.humans) || [];
@@ -406,6 +452,8 @@ globalThis.__api = {
       spec: !!m.spec || !!prev.spec,
       walk: !!m.walk,
       tx: m.tx, ty: m.ty,
+      cls: typeof m.cls === 'string' ? m.cls : '',
+      gun: typeof m.gun === 'string' ? m.gun : '',
     };
   },
   release(id){
@@ -444,6 +492,14 @@ globalThis.__api = {
           ? ('Tied for first on ' + best + ' points with ' + names + '.')
           : ((top[0] ? top[0].name : 'Someone') + ' won with ' + best + ' points. You scored ' + mine + '.');
       result = { win: win, draw: draw, title: draw ? 'DRAW' : (win ? 'VICTORY' : 'DEFEAT'), sub: sub };
+    } else if(game.over && mode === 'fort'){
+      const F = game.fort || { wave: 1 };
+      const tSec = Math.max(0, Math.floor(game.time || 0));
+      const survived = Math.floor(tSec / 60) + ':' + String(tSec % 60).padStart(2, '0');
+      result = {
+        win: false, draw: false, title: 'FORT FALLEN',
+        sub: 'Fort fell on Wave ' + (F.wave || 1) + ' — Survived ' + survived + ' (' + (viewer.tags || 0) + ' tags)',
+      };
     } else if(game.over && (mode === 'extract' || mode === 'ctf')){
       const sw = game.sideWins || {1:0, 2:0};
       const win = sw[mine] > sw[them];
@@ -582,6 +638,17 @@ globalThis.__api = {
         msg: (game.msgT > 0) ? (viewer.jugg ? 'You are the JUGGERNAUT!' : (((ents.find(e => e.jugg) || {name:'Someone'}).name || 'Someone') + ' is the Juggernaut!')) : '',
         board: ents.map(e => ({ name: e.name || '', jpts: e.jpts || 0, jugg: !!e.jugg, you: e === viewer })),
       } : null,
+      fort: (mode === 'fort' && game.fort) ? {
+        x: __r1(game.fort.x), y: __r1(game.fort.y),
+        hp: game.fort.hp, maxHp: game.fort.maxHp, hitFlash: Math.max(0, game.fort.hitFlash || 0),
+        wave: game.fort.wave || 1,
+        enemies: ents.filter(e => e.team === 2 && !e.dead).length,
+        msg: game.msgT > 0 ? (game.msg || '') : '',
+        roster: ents.filter(e => e.team === 1).map(e => ({
+          name: e.name || '', cls: e.cls || '', hp: e.dead ? 0 : e.hp, maxHp: e.maxHp,
+          dead: !!e.dead, respawnT: e.dead ? Math.max(0, e.respawnT || 0) : 0, you: e === viewer,
+        })),
+      } : null,
     };
   },
   summary(){
@@ -639,6 +706,111 @@ globalThis.__api = {
       wins: game.sideWins || {1:0, 2:0},
       counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
     };
+  },
+  fort(){
+    if(mode !== 'fort' || !game || !game.fort) return null;
+    const F = game.fort;
+    return {
+      hp: F.hp, maxHp: F.maxHp, wave: F.wave || 0, waveTotal: F.waveTotal || 0, defenders: F.defenders,
+      x: F.x, y: F.y, over: !!game.over,
+      counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2 && !e.dead).length},
+      humans: ents.filter(e => e.human).map(e => ({ id: e.netId, team: e.team, cls: e.cls, gun: e.gun, name: e.name })),
+    };
+  },
+  hurtFort(n){
+    damageFortPoint(n || 1, null);
+    return game && game.fort ? game.fort.hp : null;
+  },
+  ko(id){
+    const e = __byNet(id);
+    if(!e || e.dead) return false;
+    e.hp = 1; e.invuln = 0;
+    const by = ents.find(x => isFoe(x, e) && !x.dead) || { team: e.team === 1 ? 2 : 1, dead: false, hp: 3, maxHp: 3, cls: 'assault', x: e.x, y: e.y };
+    hit(e, by, 1);
+    return !!e.dead;
+  },
+  fortSmoke(){
+    if(mode !== 'fort' || !game || !game.fort) return null;
+    const F = game.fort;
+    const h = ents.find(e => e.human);
+    const foe = ents.find(e => e.team === 2 && !e.dead);
+    if(!h || !foe) return null;
+    __revive(h);
+    h.x = F.x; h.y = F.y; h.face = 0; h.vx = h.vy = 0;
+    const bot = ents.find(e => e.team === 1 && !e.human);
+    if(bot){ __revive(bot); bot.x = F.x; bot.y = F.y - 20; bot.face = 0; bot.frozen = true; bot.vx = bot.vy = 0; }
+    for(const e of ents) if(e.team === 2 && e !== foe){ e.dead = true; e.out = true; e._fortCounted = true; }
+    for(let i = smokes.length - 1; i >= 0; i--) if(!smokes[i].gas) smokes.splice(i, 1);
+    __revive(foe);
+    foe.frozen = true; foe.vx = foe.vy = 0;
+    foe.x = F.x + 160; foe.y = F.y;
+    smokes.push({ x: foe.x, y: foe.y, r: CFG.smokeR, t: 1, alpha: 1, gas: false, puffs: [] });
+    const far = __enemySeen(h, foe);
+    foe.x = F.x + 70; foe.y = F.y;
+    smokes[smokes.length - 1].x = foe.x;
+    smokes[smokes.length - 1].y = foe.y;
+    const near = __enemySeen(h, foe);
+    return { far: far, near: near };
+  },
+  plantFort(){
+    if(mode !== 'fort' || !game || !game.fort) return false;
+    const F = game.fort;
+    const hs = ents.filter(e => e.human);
+    if(!hs.length) return false;
+    for(const h of hs){ __revive(h); h.vx = h.vy = 0; h.frozen = false; }
+    hs[0].x = F.x - 36; hs[0].y = F.y; hs[0].face = -Math.PI / 2;
+    if(hs[1]){ hs[1].x = F.x + 36; hs[1].y = F.y; hs[1].face = -Math.PI / 2; }
+    for(const h of hs){ h._faceLock = 1e9; if(h.input) h.input.aim = h.face; }
+    const bot = ents.find(e => e.team === 1 && !e.human);
+    const watch = hs.slice();
+    if(bot){
+      __revive(bot);
+      bot.x = F.x; bot.y = F.y - 70; bot.face = -Math.PI / 2; bot.frozen = true; bot.vx = bot.vy = 0;
+      watch.push(bot);
+    }
+    const foes = ents.filter(e => e.team === 2 && !e.dead);
+    if(!foes.length) return false;
+    for(const e of foes){ e.frozen = true; e.vx = e.vy = 0; }
+    const cells = __cells();
+    let best = null, bd = 1e9;
+    for(const c of cells){
+      const x = (c[0] + .5) * T, y = (c[1] + .5) * T;
+      const d = Math.hypot(x - F.x, y - F.y);
+      if(d < 70 || d > 900 || d >= bd) continue;
+      if(lineOfSight(F.x, F.y, x, y)) continue;
+      let seen = false;
+      for(const v of watch){
+        if(__eyeSees(v, { x: x, y: y, dead: false })){ seen = true; break; }
+      }
+      if(seen) continue;
+      best = { x: x, y: y }; bd = d;
+    }
+    if(!best) return false;
+    const probe = foes[0];
+    __revive(probe);
+    probe.x = best.x; probe.y = best.y; probe.frozen = true; probe._probe = true; probe.name = 'Raider';
+    for(const e of foes) if(e !== probe){ e.dead = true; e.out = true; e._fortCounted = true; }
+    game._probe = probe.nid;
+    return true;
+  },
+  revealFort(){
+    if(mode !== 'fort' || !game || !game.fort) return false;
+    const F = game.fort;
+    const probe = ents.find(e => e._probe);
+    const h = ents.find(e => e.human && !e.dead) || ents.find(e => e.human);
+    if(!probe || !h) return false;
+    __revive(probe);
+    probe.frozen = true; probe.out = false; probe._fortCounted = false;
+    const face = h.face || -Math.PI / 2;
+    const spots = [];
+    for(const dist of [120, 160, 200, 80]) spots.push({ x: h.x + Math.cos(face) * dist, y: h.y + Math.sin(face) * dist });
+    spots.push({ x: F.x, y: F.y - 110 }, { x: F.x, y: F.y + 110 });
+    for(const s of spots){
+      if(pointInWall(s.x, s.y)) continue;
+      probe.x = s.x; probe.y = s.y;
+      if(__enemySeen(h, probe)) return true;
+    }
+    return __enemySeen(h, probe);
   },
   jugg(){
     if(mode !== 'jugg' || !game) return null;
