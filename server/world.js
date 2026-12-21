@@ -100,11 +100,21 @@ globalThis.__NETPLAY = true;
 function updateHuman(s, dt){
   const inp = s.input || (s.input = {});
   if(s.dead){
+    if(tacMode()) return;
     if(!s.out){ s.respawnT -= dt; if(s.respawnT <= 0) respawn(s); }
     return;
   }
+  if(inp.spec){
+    const mates = ents.filter(e => e !== s && !e.dead && e.team === s.team);
+    if(mates.length){
+      const i = mates.findIndex(e => e.nid === s._spec);
+      s._spec = mates[(i + 1) % mates.length].nid;
+    }
+    inp.spec = false;
+  }
   if(typeof inp.aim === 'number' && isFinite(inp.aim)) s.face = inp.aim;
   s.aiming = !!inp.aimHold && !s.frozen;
+  s.walking = !!inp.walk;
   let mx = (inp.r ? 1 : 0) - (inp.l ? 1 : 0);
   let my = (inp.d ? 1 : 0) - (inp.u ? 1 : 0);
   const ml = Math.hypot(mx, my);
@@ -151,9 +161,29 @@ function __teamSees(viewer, t){
   }
   return __deviceSees(viewer, t);
 }
+function __specEnt(viewer){
+  if(!viewer || !viewer.dead) return viewer;
+  const mates = ents.filter(e => e !== viewer && !e.dead && e.team === viewer.team);
+  if(!mates.length) return null;
+  return mates.find(e => e.nid === viewer._spec) || mates[0];
+}
 function __pointSeen(viewer, x, y){
-  if(dist2(viewer.x, viewer.y, x, y) < 70 * 70) return true;
+  const eye = (mode === 'extract' && viewer.dead) ? (__specEnt(viewer) || viewer) : viewer;
+  if(dist2(eye.x, eye.y, x, y) < 70 * 70) return true;
+  if(mode === 'extract' && viewer.dead){
+    const v = __specEnt(viewer);
+    if(!v) return false;
+    return __eyeSees(v, {x:x, y:y, dead:false}) || __deviceSees(v, {x:x, y:y, dead:false});
+  }
   return __teamSees(viewer, {x, y, dead:false});
+}
+function __enemySeen(viewer, other){
+  if(mode === 'extract' && viewer.dead){
+    const v = __specEnt(viewer);
+    if(!v) return false;
+    return __eyeSees(v, other) || __deviceSees(v, other);
+  }
+  return __teamSees(viewer, other);
 }
 function __r4(n){ return Math.round(n * 10000) / 10000; }
 function __r1(n){ return Math.round(n * 10) / 10; }
@@ -176,7 +206,75 @@ function __pack(e, full){
     o.scanPulses = e.scanPulses || 0; o.burstLeft = e.burstLeft || 0;
     o.tags = e.tags || 0; o.lives = e.lives === Infinity ? null : e.lives;
   }
+  if(e.locked && game && game.siteLocked) o.locked = game.siteLocked;
   return o;
+}
+function __assignHumans(specs){
+  let n = 1;
+  for(const e of ents){ e.nid = n++; e.human = false; e.netId = null; if(!e.input) e.input = null; }
+  const flip = mode === 'extract' && game && game.swapped;
+  (specs || []).forEach((spec, i) => {
+    let team = spec.team === 1 || spec.team === 2 ? spec.team : (i === 0 ? 1 : 2);
+    if(flip) team = team === 1 ? 2 : 1;
+    const e = ents.find(x => x.team === team && !x.human);
+    if(!e) return;
+    e.human = true;
+    e.netId = spec.id;
+    e.name = String(spec.name || 'Player').slice(0, 16);
+    e.tags = 0;
+    e.input = {};
+    const cls = CLASSES[spec.cls] ? spec.cls : 'assault';
+    const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
+    applyClass(e, cls, gun);
+    if(mode === 'extract') e.lives = 1;
+    e.qCd = 0; e.eCd = 0; e.dashCd = 0;
+  });
+  for(const e of ents) if(!e.human) e.isPlayer = false;
+  const lead = ents.find(e => e.human && e.team === (youAttack && youAttack() ? 1 : (mode === 'extract' ? 2 : 1))) || ents.find(e => e.human);
+  if(lead){ lead.isPlayer = true; player = lead; }
+  else if(player && !player.human) player.isPlayer = false;
+}
+let __humanSpecs = [];
+const __setupTacRound = setupTacRound;
+setupTacRound = function(half){
+  __setupTacRound(half);
+  if(__humanSpecs.length) __assignHumans(__humanSpecs);
+};
+const __endRound = endRound;
+endRound = function(winnerTeam, why){
+  __endRound(winnerTeam, why);
+  game.sideWins = game.sideWins || {1:0, 2:0};
+  if(winnerTeam === 1 || winnerTeam === 2) game.sideWins[winnerTeam]++;
+  game.matchOver = game.sideWins[1] >= TAC.winRounds || game.sideWins[2] >= TAC.winRounds;
+  game.lastWhy = why || '';
+  game.lastWinner = winnerTeam;
+};
+playerSiteChoice = function(){
+  let focus = artifact && artifact.carrier && artifact.carrier.human && artifact.carrier.team === 1 && !artifact.carrier.dead ? artifact.carrier : null;
+  if(!focus) focus = ents.find(e => e.human && e.team === 1 && !e.dead);
+  if(!focus || !zone.B) return null;
+  if(!zone.C) return 'B';
+  const dB = Math.hypot(focus.x - zone.B.x, focus.y - zone.B.y);
+  const dC = Math.hypot(focus.x - zone.C.x, focus.y - zone.C.y);
+  if(artifact && artifact.carrier === focus) return dB <= dC ? 'B' : 'C';
+  if(Math.abs(dB - dC) < 220) return null;
+  return dB < dC ? 'B' : 'C';
+};
+function __xmsg(viewer){
+  const sw = game.sideWins || {1:0, 2:0};
+  if(game.roundPhase === 'inter'){
+    const w = game.lastWinner;
+    const tag = w === 0 ? 'ROUND DRAW' : w === viewer.team ? 'ROUND WON' : 'ROUND LOST';
+    return tag + '   ' + sw[viewer.team] + ' - ' + sw[3 - viewer.team] + (game.lastWhy ? '   ·   ' + game.lastWhy : '');
+  }
+  if(game.siteLocked) return 'SITE ' + game.siteLocked + ' LOCKED. Attackers inside cannot leave. Hold 10 seconds.';
+  if(artifact && artifact.carrier){
+    if(artifact.carrier === viewer) return 'You have the artifact. Carry it into B or C.';
+    if(artifact.carrier.team === viewer.team) return artifact.carrier.name + ' has the artifact.';
+    return 'The enemy has the artifact.';
+  }
+  if(artifact && artifact.home) return 'The artifact is at A. Attackers take it to B or C.';
+  return 'The artifact is on the ground.';
 }
 function __cells(){
   return openCells.filter(c => !mapReach || mapReach[c[1] * GW + c[0]]);
@@ -210,30 +308,16 @@ function __putPair(p){
 globalThis.__api = {
   begin(opts){
     const map = (opts && MAPS[opts.map]) ? opts.map : 'woods';
+    const modeName = opts && opts.mode === 'extract' ? 'extract' : 'arena';
     selMap = map;
     if(curMap !== map) loadMap(map);
-    startGame('arena');
-    state = 'play';
-    let n = 1;
-    for(const e of ents){ e.nid = n++; e.tags = e.tags || 0; }
     const specs = (opts && opts.humans) || [];
-    specs.forEach((spec, i) => {
-      const team = spec.team === 1 || spec.team === 2 ? spec.team : (i === 0 ? 1 : 2);
-      const e = ents.find(x => x.team === team && !x.human);
-      if(!e) return;
-      e.human = true;
-      e.netId = spec.id;
-      e.name = String(spec.name || 'Player').slice(0, 16);
-      e.tags = 0;
-      e.input = {};
-      const cls = CLASSES[spec.cls] ? spec.cls : 'assault';
-      const gun = CLASSES[cls].guns.includes(spec.gun) ? spec.gun : CLASSES[cls].guns[0];
-      applyClass(e, cls, gun);
-      e.qCd = 0; e.eCd = 0; e.dashCd = 0;
-    });
-    if(player && !player.human) player.isPlayer = false;
+    __humanSpecs = specs;
+    startGame(modeName, modeName === 'extract' ? 'atk' : undefined);
+    game.sideWins = {1:0, 2:0};
+    if(!ents.some(e => e.human)) __assignHumans(specs);
     game._spawn = ents.map(e => ({id:e.nid, x:e.x, y:e.y}));
-    return {map: curMap, humans: ents.filter(e => e.human).map(e => ({id:e.netId, nid:e.nid, team:e.team, name:e.name}))};
+    return {map: curMap, mode: mode, humans: ents.filter(e => e.human).map(e => ({id:e.netId, nid:e.nid, team:e.team, name:e.name}))};
   },
   step(dt){
     if(!game || game.over) return;
@@ -250,6 +334,8 @@ globalThis.__api = {
       dash: !!m.dash || !!prev.dash,
       q: !!m.q || !!prev.q,
       e: !!m.e || !!prev.e,
+      spec: !!m.spec || !!prev.spec,
+      walk: !!m.walk,
       tx: m.tx, ty: m.ty,
     };
   },
@@ -262,9 +348,18 @@ globalThis.__api = {
     const viewer = __byNet(id);
     if(!viewer || !game) return null;
     const mine = viewer.team, them = mine === 1 ? 2 : 1;
-    const tags = game._lockedTags || game.tags;
+    const tags = game._lockedTags || game.tags || {1:0, 2:0};
     let result = null;
-    if(game.over){
+    if(game.over && mode === 'extract'){
+      const sw = game.sideWins || {1:0, 2:0};
+      const win = sw[mine] > sw[them];
+      const draw = sw[mine] === sw[them];
+      result = {
+        win, draw,
+        title: draw ? 'DRAW' : (win ? 'VICTORY' : 'DEFEAT'),
+        sub: (win ? 'Your team' : 'The enemy') + ' won the match ' + sw[mine] + '-' + sw[them] + '. First to ' + TAC.winRounds + ' rounds.',
+      };
+    } else if(game.over){
       if(!game._lockedTags) game._lockedTags = {1: game.tags[1], 2: game.tags[2]};
       const a = game._lockedTags[mine], b = game._lockedTags[them];
       const win = a > b, draw = a === b;
@@ -278,7 +373,7 @@ globalThis.__api = {
     const list = [];
     for(const e of ents){
       if(e === viewer || e.dead) continue;
-      if(!__teamSees(viewer, e)) continue;
+      if(!__enemySeen(viewer, e)) continue;
       list.push(__pack(e, false));
     }
     const dartsOut = [];
@@ -333,12 +428,40 @@ globalThis.__api = {
       if(!__pointSeen(viewer, p.x, p.y) && dist2(viewer.x, viewer.y, p.x, p.y) > 90 * 90) continue;
       pops.push({x:__r1(p.x), y:__r1(p.y), t:p.t, txt:p.txt, c:p.c});
     }
+    let extract = null;
+    if(mode === 'extract' && artifact){
+      const carrier = artifact.carrier;
+      const carrierSeen = !!(carrier && __enemySeen(viewer, carrier));
+      const spec = viewer.dead ? __specEnt(viewer) : null;
+      extract = {
+        round: game.round || 1,
+        phase: game.roundPhase || 'play',
+        phaseT: game.phaseT || 0,
+        swapped: !!game.swapped,
+        matchOver: !!game.matchOver,
+        wins: game.sideWins || {1:0, 2:0},
+        siteLocked: game.siteLocked || null,
+        atkSite: game.atkSite || null,
+        hold: game.hold ? { t: game.hold.t || 0, running: !!game.hold.running, site: game.siteLocked || null } : null,
+        msg: __xmsg(viewer),
+        msgT: game.roundPhase === 'inter' ? (game.phaseT || 2) : 2,
+        spec: spec ? spec.nid : null,
+        artifact: {
+          x: carrierSeen || !carrier ? __r1(artifact.x) : null,
+          y: carrierSeen || !carrier ? __r1(artifact.y) : null,
+          home: !!artifact.home,
+          hidden: !!(carrier && !carrierSeen),
+          carrier: carrierSeen ? carrier.nid : null,
+          carrierTeam: carrier ? carrier.team : 0,
+        },
+      };
+    }
     return {
-      map: curMap, time: game.time, limit: game.limit, tagGoal: game.tagGoal,
-      tags: {1: tags[1], 2: tags[2]}, over: !!game.over, result,
+      map: curMap, mode: mode, time: game.time, limit: game.limit, tagGoal: game.tagGoal,
+      tags: {1: tags[1] || 0, 2: tags[2] || 0}, over: !!game.over, result,
       you, ents: list, darts: dartsOut, smokes: smokesOut, pickups: pickOut, grenades: grenOut,
       scanners: devs(scanners), boosters: devs(boosters), cares: devs(cares),
-      sounds: soundsOut, popups: pops,
+      sounds: soundsOut, popups: pops, extract: extract,
     };
   },
   summary(){
@@ -385,6 +508,45 @@ globalThis.__api = {
   over(){ return !!(game && game.over); },
   humans(){
     return ents.filter(e => e.human).map(e => ({ id: e.netId, name: e.name, team: e.team, x: e.x, y: e.y, hp: e.hp, dead: !!e.dead }));
+  },
+  extract(){
+    if(mode !== 'extract' || !game) return null;
+    return {
+      site: game.siteLocked || null,
+      hold: game.hold ? { t: game.hold.t || 0, running: !!game.hold.running } : null,
+      carrier: artifact && artifact.carrier ? artifact.carrier.netId : null,
+      round: game.round || 1,
+      wins: game.sideWins || {1:0, 2:0},
+      counts: {1: ents.filter(e => e.team === 1).length, 2: ents.filter(e => e.team === 2).length},
+    };
+  },
+  plantExtract(){
+    if(mode !== 'extract' || !zone || !zone.B) return false;
+    const atk = ents.find(e => e.human && e.team === 1 && !e.dead);
+    const def = ents.find(e => e.human && e.team === 2 && !e.dead);
+    if(!atk) return false;
+    for(const e of ents) if(!e.human){ e.dead = true; e.out = true; e.frozen = true; e.vx = e.vy = 0; }
+    atk.x = zone.B.x; atk.y = zone.B.y; atk.vx = atk.vy = 0; atk.dead = false; atk.hp = atk.maxHp;
+    artifact.carrier = atk; artifact.home = false; artifact.x = atk.x; artifact.y = atk.y;
+    if(def){
+      const cells = __cells();
+      let spot = null;
+      for(let n = 0; n < 5000 && !spot; n++){
+        const c = cells[(Math.random() * cells.length) | 0];
+        const x = (c[0] + .5) * T, y = (c[1] + .5) * T;
+        if(Math.hypot(x - atk.x, y - atk.y) < 10 * T) continue;
+        if(wallLOS(atk.x, atk.y, x, y)) continue;
+        let seen = false;
+        for(const e of ents){
+          if(e.dead || e.team !== 1) continue;
+          if(__eyeSees(e, {x:x, y:y, dead:false})){ seen = true; break; }
+        }
+        if(!seen) spot = {x:x, y:y};
+      }
+      if(!spot) return false;
+      def.x = spot.x; def.y = spot.y; def.vx = def.vy = 0; def.face = 0;
+    }
+    return true;
   },
 };
 `;

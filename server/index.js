@@ -40,10 +40,14 @@ function send(ws, obj){
   if(ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify(obj));
 }
 function allReady(L){ return L.humans.length > 0 && L.humans.every(h => h.ready); }
+function teamCap(L, team){
+  if(L.mode === 'extract') return 3;
+  return 5;
+}
 function lobbyView(L, you){
   const ready = allReady(L);
   return {
-    t: 'lobby', code: L.code, map: L.map, started: L.started,
+    t: 'lobby', code: L.code, map: L.map, mode: L.mode || 'arena', started: L.started,
     you: {
       id: you.id, name: you.name, team: you.team, ready: !!you.ready, host: !!you.host,
       canStart: !!you.host && ready && !L.started,
@@ -63,12 +67,19 @@ function startMatch(L){
   L.world = createWorld();
   const info = L.world.begin({
     map: L.map,
+    mode: L.mode || 'arena',
     humans: L.humans.map(h => ({ id: h.id, name: h.name, cls: h.cls, gun: h.gun, team: h.team })),
   });
   if(info && info.map) L.map = info.map;
   L.info = info;
   if(TEST){
-    setTimeout(() => { try { if(L.world) L.world.meet(); } catch(e){ console.error(e); } }, 400);
+    setTimeout(() => {
+      try {
+        if(!L.world) return;
+        if(L.mode === 'extract' && L.world.plantExtract) L.world.plantExtract();
+        else L.world.meet();
+      } catch(e){ console.error(e); }
+    }, 400);
   }
   for(const h of L.humans) send(h.ws, Object.assign(lobbyView(L, h), { t: 'start' }));
 }
@@ -109,7 +120,7 @@ function onMessage(ws, raw){
   if(!m || typeof m.t !== 'string') return;
   if(m.t === 'host' && !ws._lobby){
     const code = makeCode();
-    const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', humans: [], started: false, world: null };
+    const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', mode: m.mode === 'extract' ? 'extract' : 'arena', humans: [], started: false, world: null };
     const h = addHuman(ws, Object.assign({}, m, { team: 1, host: true }));
     L.humans.push(h);
     ws._lobby = L;
@@ -123,11 +134,13 @@ function onMessage(ws, raw){
     const L = lobbies.get(code);
     if(!L){ send(ws, { t: 'err', error: 'No lobby with that code.' }); return; }
     if(L.started){ send(ws, { t: 'err', error: 'That match has already started.' }); return; }
-    if(L.humans.length >= 10){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
+    const maxPlayers = L.mode === 'extract' ? 6 : 10;
+    if(L.humans.length >= maxPlayers){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
     const n1 = teamCount(L, 1), n2 = teamCount(L, 2);
+    const c1 = teamCap(L, 1), c2 = teamCap(L, 2);
     let team = 2;
-    if(n2 >= 5 || (n1 < n2 && n1 < 5)) team = 1;
-    if(n1 >= 5 && n2 >= 5){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
+    if(n2 >= c2 || (n1 < n2 && n1 < c1)) team = 1;
+    if(n1 >= c1 && n2 >= c2){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
     const h = addHuman(ws, Object.assign({}, m, { team: team }));
     L.humans.push(h);
     ws._lobby = L;
@@ -139,7 +152,7 @@ function onMessage(ws, raw){
   if(m.t === 'team' && !L.started){
     const team = m.team === 2 ? 2 : m.team === 1 ? 1 : 0;
     if(!team) return;
-    if(teamCount(L, team, ws._human) >= 5){ send(ws, { t: 'err', error: 'That team is full (5 players).' }); return; }
+    if(teamCount(L, team, ws._human) >= teamCap(L, team)){ send(ws, { t: 'err', error: 'That team is full.' }); return; }
     applyKit(ws._human, m);
     if(ws._human.team !== team){ ws._human.team = team; ws._human.ready = false; }
     broadcastLobby(L);
@@ -148,6 +161,21 @@ function onMessage(ws, raw){
   if(m.t === 'ready' && !L.started){
     applyKit(ws._human, m);
     ws._human.ready = !!m.ready;
+    broadcastLobby(L);
+    return;
+  }
+  if(m.t === 'mode' && !L.started){
+    if(!ws._human.host){ send(ws, { t: 'err', error: 'Only the host picks the mode.' }); return; }
+    const mode = m.mode === 'extract' ? 'extract' : 'arena';
+    if(L.mode !== mode){
+      const next = Object.assign({}, L, { mode: mode });
+      if(teamCount(L, 1) > teamCap(next, 1) || teamCount(L, 2) > teamCap(next, 2)){
+        send(ws, { t: 'err', error: 'Too many players on a team for that mode.' });
+        return;
+      }
+      L.mode = mode;
+      for(const h of L.humans) h.ready = false;
+    }
     broadcastLobby(L);
     return;
   }
