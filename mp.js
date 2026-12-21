@@ -356,15 +356,16 @@
     }
     const p = D.player, mouse = D.mouse, keys = D.keys;
     const mw = D.screenToWorld(mouse.x, mouse.y);
+    const ax = (D.touchAxes && D.touchAxes()) || {u:false,d:false,l:false,r:false,walk:false};
     const msg = {
       t: 'in',
-      u: !!(keys.w || keys.arrowup), d: !!(keys.s || keys.arrowdown),
-      l: !!(keys.a || keys.arrowleft), r: !!(keys.d || keys.arrowright),
+      u: !!(keys.w || keys.arrowup || ax.u), d: !!(keys.s || keys.arrowdown || ax.d),
+      l: !!(keys.a || keys.arrowleft || ax.l), r: !!(keys.d || keys.arrowright || ax.r),
       aim: Math.atan2(mw.y - p.y, mw.x - p.x),
       aimHold: !!mouse.r, fire: !!mouse.l && !p.dead,
       tx: mw.x, ty: mw.y,
       q: !!NET.edge.q, e: !!NET.edge.e, dash: !!NET.edge.dash, spec: !!NET.edge.spec,
-      walk: !!(keys.c || keys.control),
+      walk: !!(keys.c || keys.control || ax.walk),
       cls: (D.mode === 'fort' && p.dead) ? D.playerClass : '',
       gun: (D.mode === 'fort' && p.dead) ? D.playerGun : '',
     };
