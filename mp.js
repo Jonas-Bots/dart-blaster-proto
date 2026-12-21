@@ -96,17 +96,20 @@
     if(right) right.classList.toggle('on', you.team === 2);
     if(ready) ready.textContent = you.ready ? 'Not ready' : 'Ready';
     if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart;
-      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : m.mode === 'hns' ? 'Start Hide & Seek' : 'Start Arena'; }
-    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), hnsB = $('netHns'), help = $('netModeHelp');
-    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf' && m.mode !== 'hns'); arenaB.style.display = you.host ? '' : 'none'; }
+      start.textContent = m.mode === 'extract' ? 'Start Extraction' : m.mode === 'ctf' ? 'Start CTF' : m.mode === 'hns' ? 'Start Hide & Seek' : m.mode === 'jugg' ? 'Start Juggernaut' : 'Start Arena'; }
+    const arenaB = $('netArena'), extractB = $('netExtract'), ctfB = $('netCtf'), hnsB = $('netHns'), juggB = $('netJugg'), help = $('netModeHelp');
+    if(arenaB){ arenaB.classList.toggle('on', m.mode !== 'extract' && m.mode !== 'ctf' && m.mode !== 'hns' && m.mode !== 'jugg'); arenaB.style.display = you.host ? '' : 'none'; }
     if(extractB){ extractB.classList.toggle('on', m.mode === 'extract'); extractB.style.display = you.host ? '' : 'none'; }
     if(ctfB){ ctfB.classList.toggle('on', m.mode === 'ctf'); ctfB.style.display = you.host ? '' : 'none'; }
     if(hnsB){ hnsB.classList.toggle('on', m.mode === 'hns'); hnsB.style.display = you.host ? '' : 'none'; }
+    if(juggB){ juggB.classList.toggle('on', m.mode === 'jugg'); juggB.style.display = you.host ? '' : 'none'; }
     const leftH = document.querySelector('.netcol h3.left');
     const rightH = document.querySelector('.netcol h3.right');
-    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : m.mode === 'hns' ? 'LEFT · SEEKER' : 'LEFT TEAM';
-    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : m.mode === 'hns' ? 'RIGHT · HIDERS' : 'RIGHT TEAM';
-    if(help) help.textContent = m.mode === 'hns'
+    if(leftH) leftH.textContent = m.mode === 'extract' ? 'LEFT · ATTACK' : m.mode === 'hns' ? 'LEFT · SEEKER' : m.mode === 'jugg' ? 'LEFT · HUNTERS' : 'LEFT TEAM';
+    if(rightH) rightH.textContent = m.mode === 'extract' ? 'RIGHT · DEFEND' : m.mode === 'hns' ? 'RIGHT · HIDERS' : m.mode === 'jugg' ? 'RIGHT · JUGGERNAUT' : 'RIGHT TEAM';
+    if(help) help.textContent = m.mode === 'jugg'
+      ? 'Juggernaut. Left hunts (up to 10). Right starts as the Juggernaut (1 player): 10 HP, double darts, double fire rate, a point per tag. Tag the Juggernaut to become it. First to 15, or the most points after 4:00. Bots fill the rest.'
+      : m.mode === 'hns'
       ? 'Hide & Seek. Left is the Seeker (1 player, 10 lives, long sight). Right is the Hiders (up to 10, 1 life, 1 dart). 15 seconds to hide. Bots fill the rest.'
       : m.mode === 'ctf'
       ? 'Capture the Flag. 5v5, one life. Steal the enemy flag, bring it to your camp, and hold it there for 10 seconds. Camps swap after round 3.'
@@ -145,8 +148,14 @@
   function beginMatch(map, mode){
     NET.ownsSim = true;
     shownOver = false;
-    const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' ? mode : 'arena';
+    const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' || mode === 'jugg' ? mode : 'arena';
     D.mode = playMode;
+    if(playMode === 'jugg' && D.game){
+      D.game.goal = 15;
+      D.game.limit = 240;
+      D.game.juggName = '';
+      D.game.juggBoard = [];
+    }
     if(playMode === 'hns' && D.game){
       D.game.hidePhase = 15;
       D.game.hnsLeft = 10;
@@ -169,7 +178,7 @@
     e.isPlayer = !!you;
     e.sk = (!you && !e.human && e.stars) ? { stars: e.stars } : null;
     e.lives = e.lives == null ? Infinity : e.lives;
-    e.vanish = false; e.jugg = false; e.flagC = null; e.walking = !!e.walking; e.enemyType = null;
+    e.vanish = false; e.jugg = D.mode === 'jugg' && !!e.jugg; e.jpts = e.jpts || 0; e.flagC = null; e.walking = !!e.walking; e.enemyType = null;
     if(D.mode === 'hns'){
       e.color = you ? D.TEAMCOL.me : (e.team === 1 ? D.TEAMCOL.seeker : D.TEAMCOL.hider);
       e.vanish = e.team === 1;
@@ -288,6 +297,14 @@
       g.msg = x.msg || '';
       g.msgT = x.msg ? 2 : 0;
     }
+    if(m.jugg){
+      const x = m.jugg;
+      g.goal = x.goal || 15;
+      g.juggName = x.name || '';
+      g.juggBoard = x.board || [];
+      g.msg = x.msg || '';
+      g.msgT = x.msg ? 2 : 0;
+    }
     lastHumans = m.humans || lastHumans;
     D.followCam(1 / 60);
     if(m.over && m.result && !shownOver){
@@ -348,7 +365,7 @@
   function publish(){
     const p = D.player, g = D.game;
     const ents = (D.ents || []).filter(function(e){ return e && e !== p && !e.dead; }).map(function(e){
-      return { name: e.name, team: e.team, human: !!e.human, hp: e.hp, x: e.x, y: e.y };
+      return { name: e.name, team: e.team, human: !!e.human, hp: e.hp, x: e.x, y: e.y, jugg: !!e.jugg };
     });
     window.__netdbg = {
       code: NET.code, owns: NET.ownsSim,
@@ -357,7 +374,8 @@
       flags: g && g.flags ? [1, 2].map(function(t){ const F = g.flags[t]; return F ? { team: t, hidden: !!F.hidden, atHome: !!F.atHome } : null; }) : null,
       hidePhase: g ? g.hidePhase : 0,
       hnsLeft: g ? g.hnsLeft : null,
-      you: p ? { name: p.name, team: p.team, hp: p.hp, x: p.x, y: p.y, tags: g ? g.score : 0 } : null,
+      you: p ? { name: p.name, team: p.team, hp: p.hp, x: p.x, y: p.y, tags: g ? g.score : 0, jugg: !!p.jugg, jpts: p.jpts || 0 } : null,
+      juggName: g ? (g.juggName || '') : '',
       tags: g ? g.tags : null,
       ents: ents,
       camx: D.cam.x, camy: D.cam.y, zoom: D.cam.zoom, W: D.W, H: D.H,
@@ -386,4 +404,6 @@
   $('netCtf').onclick = function(){ sendLobby({ t: 'mode', mode: 'ctf' }); };
   const hnsBtn = $('netHns');
   if(hnsBtn) hnsBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'hns' }); };
+  const juggBtn = $('netJugg');
+  if(juggBtn) juggBtn.onclick = function(){ sendLobby({ t: 'mode', mode: 'jugg' }); };
 })();
