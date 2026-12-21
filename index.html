@@ -59,6 +59,16 @@
   #netCode{width:84px;letter-spacing:2px;text-transform:uppercase}
   #netBig{flex-basis:100%;font-size:32px;letter-spacing:6px;color:#fff;font-weight:800;min-height:1.1em}
   #netStatus{flex-basis:100%;font-weight:700;color:#ffd166;min-height:1.2em;font-size:14px}
+  #netDoor{display:flex;flex-wrap:wrap;gap:6px 8px;justify-content:center;flex-basis:100%}
+  #netRoom{flex-basis:100%;display:none}
+  #netCols{display:flex;gap:14px;justify-content:center;margin:8px 0 10px}
+  .netcol{min-width:240px;background:#0006;border-radius:10px;padding:8px 12px;text-align:left}
+  .netcol h3{margin:0 0 4px;font-size:13px;letter-spacing:.4px}
+  .netcol h3.left{color:#7bed9f}
+  .netcol h3.right{color:#ff7675}
+  #netTeam1,#netTeam2{font-size:14px;line-height:1.45;min-height:1.4em}
+  .online button.on{outline:2px solid #ffd166}
+  .online button:disabled{opacity:.45;cursor:default}
 </style>
 </head>
 <body>
@@ -88,13 +98,25 @@
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="basement">Basement</button><button class="mapb" data-map="factory">Factory</button><button class="mapb" data-map="docks">Docks</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
   <div class="online" id="online">
     <b>Online Arena</b>
-    <p class="oh">Private server. One person hosts, the other joins the code. You are on opposite teams so you can tag each other. Bots fill the other eight slots. The kit and map above are used.</p>
-    <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
-    <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
-    <button type="button" id="netHost">Host</button>
-    <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Lobby code">
-    <button type="button" class="alt" id="netJoin">Join</button>
+    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up, and the host starts. Bots fill the empty slots. The kit and map above are what you bring in.</p>
+    <div id="netDoor">
+      <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
+      <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
+      <button type="button" id="netHost">Host</button>
+      <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Lobby code">
+      <button type="button" class="alt" id="netJoin">Join</button>
+    </div>
     <div id="netBig"></div>
+    <div id="netRoom">
+      <div id="netCols">
+        <div class="netcol"><h3 class="left">LEFT TEAM</h3><div id="netTeam1"></div></div>
+        <div class="netcol"><h3 class="right">RIGHT TEAM</h3><div id="netTeam2"></div></div>
+      </div>
+      <button type="button" id="netLeft">Left team</button>
+      <button type="button" class="alt" id="netRight">Right team</button>
+      <button type="button" id="netReady">Ready</button>
+      <button type="button" id="netStart">Start match</button>
+    </div>
     <div id="netStatus"></div>
   </div>
   <div class="keys">

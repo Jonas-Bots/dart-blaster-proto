@@ -217,10 +217,10 @@ globalThis.__api = {
     let n = 1;
     for(const e of ents){ e.nid = n++; e.tags = e.tags || 0; }
     const specs = (opts && opts.humans) || [];
-    const foe = ents.find(e => e !== player && e.team === 2);
-    const slots = [player, foe].filter(Boolean);
-    specs.slice(0, slots.length).forEach((spec, i) => {
-      const e = slots[i];
+    specs.forEach((spec, i) => {
+      const team = spec.team === 1 || spec.team === 2 ? spec.team : (i === 0 ? 1 : 2);
+      const e = ents.find(x => x.team === team && !x.human);
+      if(!e) return;
       e.human = true;
       e.netId = spec.id;
       e.name = String(spec.name || 'Player').slice(0, 16);
@@ -231,6 +231,7 @@ globalThis.__api = {
       applyClass(e, cls, gun);
       e.qCd = 0; e.eCd = 0; e.dashCd = 0;
     });
+    if(player && !player.human) player.isPlayer = false;
     game._spawn = ents.map(e => ({id:e.nid, x:e.x, y:e.y}));
     return {map: curMap, humans: ents.filter(e => e.human).map(e => ({id:e.netId, nid:e.nid, team:e.team, name:e.name}))};
   },

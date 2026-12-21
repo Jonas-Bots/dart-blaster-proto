@@ -30,6 +30,7 @@
     NET.ownsSim = false;
     NET.code = '';
     shownOver = false;
+    showDoor();
     if(ws){ const s = ws; ws = null; try { s.close(); } catch(e){} }
   };
 
@@ -49,6 +50,7 @@
       if(ws !== sock) return;
       ws = null;
       if(NET.ownsSim){ NET.ownsSim = false; status('Disconnected from the server.'); }
+      else if(NET.lobby){ showDoor(); status('Disconnected from the server.'); }
     };
     sock.onmessage = function(ev){
       let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
@@ -56,15 +58,65 @@
     };
   }
 
-  function onMsg(m){
-    if(m.t === 'err'){ status(m.error || 'Could not join.'); return; }
-    if(m.t === 'lobby'){
-      NET.code = m.code || '';
-      const big = $('netBig'); if(big) big.textContent = NET.code;
-      const who = (m.players || []).map(function(p){ return p.name + (p.team === 1 ? ' (left team)' : ' (right team)'); }).join('  ·  ');
-      status('Lobby ' + NET.code + (who ? ' — ' + who : '') + (m.started ? '' : ' — waiting for the second player'));
+  function showDoor(){
+    const room = $('netRoom'); if(room) room.style.display = 'none';
+    const door = $('netDoor'); if(door) door.style.display = 'flex';
+    const big = $('netBig'); if(big) big.textContent = '';
+    NET.lobby = null;
+  }
+  function fillTeam(id, team, players){
+    const box = $(id);
+    if(!box) return;
+    box.textContent = '';
+    const list = (players || []).filter(function(p){ return p.team === team; });
+    if(!list.length){
+      const d = document.createElement('div');
+      d.textContent = 'Bots fill this side';
+      d.style.opacity = '0.65';
+      box.appendChild(d);
       return;
     }
+    list.forEach(function(p){
+      const d = document.createElement('div');
+      d.textContent = p.name + (p.you ? ' (you)' : '') + (p.host ? ' · host' : '') + (p.ready ? ' · ready' : ' · not ready');
+      box.appendChild(d);
+    });
+  }
+  function renderLobby(m){
+    NET.code = m.code || '';
+    NET.lobby = m;
+    const big = $('netBig'); if(big) big.textContent = NET.code;
+    const door = $('netDoor'); if(door) door.style.display = 'none';
+    const room = $('netRoom'); if(room) room.style.display = 'block';
+    fillTeam('netTeam1', 1, m.players);
+    fillTeam('netTeam2', 2, m.players);
+    const you = m.you || {};
+    const left = $('netLeft'), right = $('netRight'), ready = $('netReady'), start = $('netStart');
+    if(left) left.classList.toggle('on', you.team === 1);
+    if(right) right.classList.toggle('on', you.team === 2);
+    if(ready) ready.textContent = you.ready ? 'Not ready' : 'Ready';
+    if(start){ start.style.display = you.host ? '' : 'none'; start.disabled = !you.canStart; }
+    const players = m.players || [];
+    const nReady = players.filter(function(p){ return p.ready; }).length;
+    if(you.host && you.canStart) status('Everyone is ready. Start the match.');
+    else if(you.host) status('Ready ' + nReady + ' of ' + players.length + '. You can start once everyone is ready.');
+    else if(players.length && nReady === players.length) status('Everyone is ready. Waiting for the host to start.');
+    else status('Pick a side, then ready up. Ready ' + nReady + ' of ' + players.length + '.');
+    window.__netdbg = window.__netdbg || {};
+    window.__netdbg.code = NET.code;
+    window.__netdbg.lobby = { code: m.code, you: you, players: players };
+  }
+  function sendLobby(msg){
+    window.__sent = { t: msg.t, state: ws ? ws.readyState : -1 };
+    if(!ws || ws.readyState !== 1) return;
+    const k = kit();
+    msg.cls = k.cls;
+    msg.gun = k.gun;
+    ws.send(JSON.stringify(msg));
+  }
+  function onMsg(m){
+    if(m.t === 'err'){ status(m.error || 'Could not join.'); return; }
+    if(m.t === 'lobby'){ renderLobby(m); return; }
     if(m.t === 'start'){
       NET.code = m.code || NET.code;
       beginMatch(m.map);
@@ -77,13 +129,14 @@
     NET.ownsSim = true;
     shownOver = false;
     D.mode = 'arena';
-    if(map){ loadMap(map); drawFloor('arena'); }
     $('menu').style.display = 'none';
     $('over').style.display = 'none';
     D.state = 'play';
+    window.__netdbg = Object.assign(window.__netdbg || {}, { owns: true });
     if(document.activeElement && document.activeElement.blur) document.activeElement.blur();
     const big = $('netBig'); if(big) big.textContent = '';
     status('');
+    if(map) setTimeout(function(){ loadMap(map); drawFloor('arena'); }, 0);
   }
 
   function paint(e, you){
@@ -239,4 +292,11 @@
     const k = kit();
     connect(function(sock){ sock.send(JSON.stringify({ t: 'join', code: $('netCode').value, name: k.name || 'Guest', cls: k.cls, gun: k.gun })); });
   };
+  $('netLeft').onclick = function(){ sendLobby({ t: 'team', team: 1 }); };
+  $('netRight').onclick = function(){ sendLobby({ t: 'team', team: 2 }); };
+  $('netReady').onclick = function(){
+    const ready = !(NET.lobby && NET.lobby.you && NET.lobby.you.ready);
+    sendLobby({ t: 'ready', ready: ready });
+  };
+  $('netStart').onclick = function(){ sendLobby({ t: 'start', map: kit().map }); };
 })();

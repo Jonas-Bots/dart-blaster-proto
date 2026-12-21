@@ -39,11 +39,18 @@ function makeCode(){
 function send(ws, obj){
   if(ws.readyState === 1 && ws.bufferedAmount < 1e6) ws.send(JSON.stringify(obj));
 }
+function allReady(L){ return L.humans.length > 0 && L.humans.every(h => h.ready); }
 function lobbyView(L, you){
+  const ready = allReady(L);
   return {
     t: 'lobby', code: L.code, map: L.map, started: L.started,
-    you: { id: you.id, name: you.name, team: you.team },
-    players: L.humans.filter(h => h.ws.readyState === 1).map(h => ({ name: h.name, team: h.team, you: h === you })),
+    you: {
+      id: you.id, name: you.name, team: you.team, ready: !!you.ready, host: !!you.host,
+      canStart: !!you.host && ready && !L.started,
+    },
+    players: L.humans.filter(h => h.ws.readyState === 1).map(h => ({
+      id: h.id, name: h.name, team: h.team, ready: !!h.ready, host: !!h.host, you: h === you,
+    })),
   };
 }
 function broadcastLobby(L){
@@ -56,13 +63,14 @@ function startMatch(L){
   L.world = createWorld();
   const info = L.world.begin({
     map: L.map,
-    humans: L.humans.map(h => ({ id: h.id, name: h.name, cls: h.cls, gun: h.gun })),
+    humans: L.humans.map(h => ({ id: h.id, name: h.name, cls: h.cls, gun: h.gun, team: h.team })),
   });
+  if(info && info.map) L.map = info.map;
   L.info = info;
   if(TEST){
     setTimeout(() => { try { if(L.world) L.world.meet(); } catch(e){ console.error(e); } }, 400);
   }
-  for(const h of L.humans) send(h.ws, Object.assign({ t: 'start' }, lobbyView(L, h)));
+  for(const h of L.humans) send(h.ws, Object.assign(lobbyView(L, h), { t: 'start' }));
 }
 function dropHuman(L, h){
   if(L.world) L.world.release(h.id);
@@ -73,16 +81,27 @@ function dropHuman(L, h){
     L.world = null;
     return;
   }
-  if(!L.started) broadcastLobby(L);
+  if(!L.started){
+    if(!L.humans.some(x => x.host)) L.humans[0].host = true;
+    broadcastLobby(L);
+  }
 }
 function addHuman(ws, spec){
+  const team = spec.team === 2 ? 2 : 1;
   const h = {
     ws, id: 'p' + (seq++),
     name: String(spec.name || 'Player').replace(/[^\w .'-]/g, '').slice(0, 16) || 'Player',
-    cls: spec.cls || 'assault', gun: spec.gun || 'rifle', team: spec.team,
+    cls: spec.cls || 'assault', gun: spec.gun || 'rifle', team, host: !!spec.host, ready: false,
   };
   ws._human = h;
   return h;
+}
+function applyKit(h, m){
+  if(m && typeof m.cls === 'string') h.cls = m.cls;
+  if(m && typeof m.gun === 'string') h.gun = m.gun;
+}
+function teamCount(L, team, except){
+  return L.humans.filter(h => h !== except && h.team === team).length;
 }
 function onMessage(ws, raw){
   let m;
@@ -91,7 +110,7 @@ function onMessage(ws, raw){
   if(m.t === 'host' && !ws._lobby){
     const code = makeCode();
     const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', humans: [], started: false, world: null };
-    const h = addHuman(ws, Object.assign({}, m, { team: 1 }));
+    const h = addHuman(ws, Object.assign({}, m, { team: 1, host: true }));
     L.humans.push(h);
     ws._lobby = L;
     lobbies.set(code, L);
@@ -103,16 +122,43 @@ function onMessage(ws, raw){
     console.log('join', code);
     const L = lobbies.get(code);
     if(!L){ send(ws, { t: 'err', error: 'No lobby with that code.' }); return; }
-    if(L.humans.length >= 2 || L.started){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
-    const h = addHuman(ws, Object.assign({}, m, { team: 2 }));
+    if(L.started){ send(ws, { t: 'err', error: 'That match has already started.' }); return; }
+    if(L.humans.length >= 10){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
+    const n1 = teamCount(L, 1), n2 = teamCount(L, 2);
+    let team = 2;
+    if(n2 >= 5 || (n1 < n2 && n1 < 5)) team = 1;
+    if(n1 >= 5 && n2 >= 5){ send(ws, { t: 'err', error: 'That lobby is already full.' }); return; }
+    const h = addHuman(ws, Object.assign({}, m, { team: team }));
     L.humans.push(h);
     ws._lobby = L;
     broadcastLobby(L);
-    startMatch(L);
     return;
   }
   const L = ws._lobby;
   if(!L || !ws._human) return;
+  if(m.t === 'team' && !L.started){
+    const team = m.team === 2 ? 2 : m.team === 1 ? 1 : 0;
+    if(!team) return;
+    if(teamCount(L, team, ws._human) >= 5){ send(ws, { t: 'err', error: 'That team is full (5 players).' }); return; }
+    applyKit(ws._human, m);
+    if(ws._human.team !== team){ ws._human.team = team; ws._human.ready = false; }
+    broadcastLobby(L);
+    return;
+  }
+  if(m.t === 'ready' && !L.started){
+    applyKit(ws._human, m);
+    ws._human.ready = !!m.ready;
+    broadcastLobby(L);
+    return;
+  }
+  if(m.t === 'start' && !L.started){
+    if(!ws._human.host){ send(ws, { t: 'err', error: 'Only the host can start the match.' }); return; }
+    if(!allReady(L)){ send(ws, { t: 'err', error: 'Everyone in the lobby has to be ready.' }); return; }
+    applyKit(ws._human, m);
+    if(typeof m.map === 'string') L.map = m.map;
+    startMatch(L);
+    return;
+  }
   if(m.t === 'in' && L.world) L.world.input(ws._human.id, m);
   if(m.t === 'meet' && TEST && L.world){ try { L.world.meet(); } catch(e){ console.error(e); } }
 }
