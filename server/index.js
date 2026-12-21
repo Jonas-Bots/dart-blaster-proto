@@ -44,6 +44,7 @@ function teamCap(L, team){
   if(L.mode === 'extract') return 3;
   return 5;
 }
+function gameMode(v){ return v === 'extract' || v === 'ctf' ? v : 'arena'; }
 function lobbyView(L, you){
   const ready = allReady(L);
   return {
@@ -76,7 +77,8 @@ function startMatch(L){
     setTimeout(() => {
       try {
         if(!L.world) return;
-        if(L.mode === 'extract' && L.world.plantExtract) L.world.plantExtract();
+        if(L.mode === 'ctf' && L.world.plantCtf) L.world.plantCtf();
+        else if(L.mode === 'extract' && L.world.plantExtract) L.world.plantExtract();
         else L.world.meet();
       } catch(e){ console.error(e); }
     }, 400);
@@ -120,7 +122,7 @@ function onMessage(ws, raw){
   if(!m || typeof m.t !== 'string') return;
   if(m.t === 'host' && !ws._lobby){
     const code = makeCode();
-    const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', mode: m.mode === 'extract' ? 'extract' : 'arena', humans: [], started: false, world: null };
+    const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', mode: gameMode(m.mode), humans: [], started: false, world: null };
     const h = addHuman(ws, Object.assign({}, m, { team: 1, host: true }));
     L.humans.push(h);
     ws._lobby = L;
@@ -166,7 +168,7 @@ function onMessage(ws, raw){
   }
   if(m.t === 'mode' && !L.started){
     if(!ws._human.host){ send(ws, { t: 'err', error: 'Only the host picks the mode.' }); return; }
-    const mode = m.mode === 'extract' ? 'extract' : 'arena';
+    const mode = gameMode(m.mode);
     if(L.mode !== mode){
       const next = Object.assign({}, L, { mode: mode });
       if(teamCount(L, 1) > teamCap(next, 1) || teamCount(L, 2) > teamCap(next, 2)){

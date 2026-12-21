@@ -37,6 +37,8 @@ Arena is 5v5. Left and right take up to five humans each.
 
 Extraction is the same rules as the single-player mode: 3 attackers and 4 defenders, one life, 90-second rounds, first to 4. The left team attacks first (up to 3 players). The right team defends (up to 3 players, and a bot fills the fourth defender). Take the artifact from A into B or C. Entering a site with it locks that site; attackers inside cannot leave, and the team has to hold it for 10 seconds. After round 3 the sides swap. You only see enemies inside your team's vision. Smoke still hides anyone farther than two tiles.
 
+Capture the Flag is 5v5, one life, 90-second rounds, first to 4. Left and right take up to five humans each. Steal the enemy flag, bring it into your camp, and hold it there for 10 seconds. Camps swap after round 3. A flag or a carrier you cannot see is not drawn, and the game does not point at them.
+
 A host who is alone can ready up and start with bots. Closing the page before the match hands the host role to the next player still in the lobby.
 
 Other host and port:
@@ -49,4 +51,4 @@ node index.js --host 0.0.0.0 --port 8790
 
 Stop the server with Ctrl+C. Closing the page during a match turns that player into a bot. This build has no public relay and no accounts.
 
-Capture the Flag and the other modes are still single player only.
+Hide & Seek, Juggernaut, and Defend the Fort are still single player only.
