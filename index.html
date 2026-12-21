@@ -97,8 +97,8 @@
   <div class="classes"><span class="clab">Map</span>
     <button class="mapb on" data-map="woods">Woods</button><button class="mapb" data-map="mansion">Ruined Mansion</button><button class="mapb" data-map="basement">Basement</button><button class="mapb" data-map="factory">Factory</button><button class="mapb" data-map="docks">Docks</button><button class="mapb" data-map="playroom">Playroom (classic)</button><span id="customMaps"></span><button class="mapb edb" id="openEditor">✎ Map editor</button></div>
   <div class="online" id="online">
-    <b>Online Arena</b>
-    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up, and the host starts. Bots fill the empty slots. The kit and map above are what you bring in.</p>
+    <b>Online</b>
+    <p class="oh">Private server. Host a lobby, share the code, pick a team, ready up. The host picks Arena or Extraction and starts. Bots fill the empty slots. The kit and map above are what you bring in.</p>
     <div id="netDoor">
       <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
       <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
@@ -112,6 +112,9 @@
         <div class="netcol"><h3 class="left">LEFT TEAM</h3><div id="netTeam1"></div></div>
         <div class="netcol"><h3 class="right">RIGHT TEAM</h3><div id="netTeam2"></div></div>
       </div>
+      <button type="button" id="netArena">Arena</button>
+      <button type="button" id="netExtract">Extraction</button>
+      <p class="oh" id="netModeHelp"></p>
       <button type="button" id="netLeft">Left team</button>
       <button type="button" class="alt" id="netRight">Right team</button>
       <button type="button" id="netReady">Ready</button>
@@ -1424,6 +1427,7 @@ addEventListener('keydown',e=>{
     else if(k==='e') NET.poke('e');
     else if(e.key==='Shift') NET.poke('dash');
     else if(k==='escape') showMenu();
+    else if(k===' ' && player && player.dead) NET.poke('spec');
     if(k===' '||k==='tab') e.preventDefault();
     return;
   }
@@ -2595,7 +2599,7 @@ function drawHUD(inSmoke,blind){
     if(s.type==='shot'){ ctx.beginPath(); ctx.arc(psx,psy,R+9,ang-wid/3,ang+wid/3); ctx.stroke(); }
   }
   // ---- objective markers (not while the team is down: a carried objective would point at an enemy)
-  if(!teamDown()&&mode==='extract'){
+  if(!teamDown()&&mode==='extract'&&!(artifact&&artifact.hidden)){
     const tgt=[]; const A=artifact;
     if(!A.carrier || A.carrier!==p) tgt.push([A.x,A.y,'#ffd166']);
     if(p.team===1 || A.carrier){ tgt.push([zone.B.x,zone.B.y,'#7bed9f']); if(zone.C) tgt.push([zone.C.x,zone.C.y,'#4cc9f0']); }
@@ -2886,6 +2890,7 @@ window.DART={
   get popups(){return popups}, set popups(v){popups=v},
   get game(){return game}, get keys(){return keys}, get mouse(){return mouse}, get cam(){return cam},
   get W(){return W}, get H(){return H}, get selMap(){return selMap}, get playerClass(){return playerClass}, get playerGun(){return playerGun},
+  get artifact(){return artifact}, set artifact(v){artifact=v},
   TEAMCOL, screenToWorld, followCam, loadMap, drawFloor, showMenu,
 };
 // menu backdrop: a quiet arena
