@@ -4,7 +4,8 @@
   "description": "Authoritative Arena server for Dart Blaster. Runs the same game script as index.html.",
   "scripts": {
     "start": "node index.js",
-    "test": "node selftest.js"
+    "test": "node selftest.js",
+    "check": "node connection-check.js"
   },
   "dependencies": {
     "ws": "^8.18.3"
