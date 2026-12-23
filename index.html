@@ -2829,10 +2829,13 @@ function drawHUD(inSmoke,blind){
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   const statusBottom=drawModeStatus(status);
   const hudDrop=statusBottom<=50?0:(statusBottom-46);
+  const holdBanner=tacMode()&&game.hold&&game.roundPhase==='play';
   if(window.NET && NET.ownsSim && typeof NET.readout==='function'){
     const line=NET.readout();
     if(line){ ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left';
-      const tw=ctx.measureText(line).width, y=Math.max(8, statusBottom+6), w=Math.min(tw+16, W-24);
+      const tw=ctx.measureText(line).width;
+      const holdBottom=holdBanner?(52+hudDrop+42):0;
+      const y=Math.max(statusBottom+6, holdBottom+6), w=Math.min(tw+16, W-24);
       ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,26,8); ctx.fill();
       ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore(); }
   }
@@ -3306,6 +3309,8 @@ startGame('arena'); state='menu'; document.getElementById('menu').style.display=
 requestAnimationFrame(frame);
 if(document.body) syncTouchChrome();
 </script>
+<script src="sim-source.cjs"></script>
+<script src="p2p-play.js"></script>
 <script src="link.js"></script>
 <script src="mp.js"></script>
 </body>

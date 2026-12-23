@@ -1,1 +1,7 @@
 server/node_modules/
+node_modules/
+public/dart/
+dist/
+.output/
+.nitro/
+.vercel/

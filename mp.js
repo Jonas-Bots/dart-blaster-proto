@@ -61,7 +61,18 @@
     if(location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname)) return 'ws://127.0.0.1:8787';
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
   }
-  function status(text){ const el = $('netStatus'); if(el) el.textContent = text || ''; }
+  function status(text){
+    NET._status = text || '';
+    const el = $('netStatus');
+    if(!el) return;
+    const extra = NET.failNote || '';
+    el.textContent = extra ? ((NET._status ? NET._status + ' ' : '') + extra) : NET._status;
+  }
+  NET.refreshStatus = function(){
+    if(NET.lobby) renderLobby(NET.lobby);
+    else status(NET._status || '');
+  };
+  function useP2P(){ return !!(window.DART_P2P && DART_P2P.available()); }
   function kit(){
     return {
       name: ($('netName').value || '').trim(),
@@ -81,7 +92,9 @@
     const btn = $('netSim');
     if(btn){ btn.disabled = false; btn.textContent = 'Add simulated player'; }
   }
+  let sockEpoch = 0;
   NET.leave = function(){
+    sockEpoch++;
     NET.ownsSim = false;
     NET.code = '';
     NET.wantSim = false;
@@ -90,13 +103,43 @@
     showDoor();
     if(ws){ const s = ws; ws = null; try { s.close(); } catch(e){} }
   };
+  function bindGameSock(sock){
+    const token = sockEpoch;
+    sock.onmessage = function(ev){
+      if(token !== sockEpoch || ws !== sock) return;
+      takeMessage(ev.data, function(m){
+        if(token !== sockEpoch || ws !== sock) return;
+        onMsg(m);
+      });
+    };
+  }
 
   function connect(sendHello){
     stopSim();
-    const url = $('netServer').value.trim();
     if(ws){ try { ws.close(); } catch(e){} ws = null; }
     NET.ownsSim = false;
     shownOver = false;
+    if(useP2P()){
+      const role = NET._role || 'guest';
+      const k = kit();
+      const sock = DART_P2P.open(role, {
+        name: k.name || (role === 'host' ? 'Host' : 'Guest'),
+        code: role === 'host' ? '' : ($('netCode').value || ''),
+      });
+      ws = sock;
+      status(role === 'host' ? 'Opening the lobby…' : 'Connecting to the host…');
+      sock.onopen = function(){ try { initAudio(); } catch(e){} sendHello(sock); };
+      sock.onerror = function(){};
+      sock.onclose = function(){
+        if(ws !== sock) return;
+        ws = null;
+        if(NET.ownsSim){ NET.ownsSim = false; if(!NET.failNote) status('Disconnected.'); }
+        else if(NET.lobby){ showDoor(); if(!NET.failNote) status('Disconnected.'); }
+      };
+      bindGameSock(sock);
+      return;
+    }
+    const url = $('netServer').value.trim();
     let sock;
     try { sock = new WebSocket(url); }
     catch(e){ status('That server address is not valid.'); return; }
@@ -110,7 +153,7 @@
       if(NET.ownsSim){ NET.ownsSim = false; status('Disconnected from the server.'); }
       else if(NET.lobby){ showDoor(); status('Disconnected from the server.'); }
     };
-    sock.onmessage = function(ev){ takeMessage(ev.data, onMsg); };
+    bindGameSock(sock);
   }
 
   function showDoor(){
@@ -477,6 +520,7 @@
     for(const e of Array.from(drawPrev.keys())) if(!live.has(e)) drawPrev.delete(e);
   }
   NET.readout = function(){
+    if(NET.linkName === 'off') return '';
     const L = linkApi();
     if(!L) return '';
     const now = performance.now();
@@ -579,10 +623,14 @@
   }
   function addSim(){
     if(sim || !NET.code) return;
-    const url = ($('netServer').value || '').trim();
     let sock;
-    try { sock = new WebSocket(url); }
-    catch(e){ status('That server address is not valid.'); return; }
+    if(useP2P()){
+      sock = DART_P2P.open('sim', { code: NET.code, name: 'Sim' });
+    } else {
+      const url = ($('netServer').value || '').trim();
+      try { sock = new WebSocket(url); }
+      catch(e){ status('That server address is not valid.'); return; }
+    }
     sim = { sock: sock, snap: null, lobby: null, timer: null, teamTimer: null, lastN: 0, stay: false };
     const btn = $('netSim');
     if(btn){ btn.disabled = true; btn.textContent = 'Simulated player in'; }
@@ -634,22 +682,35 @@
   }
 
   $('netServer').value = defaultServer();
+  function hostHello(sock){
+    const k = kit();
+    const msg = { t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map };
+    if(sock && sock.lobbyCode) msg.code = sock.lobbyCode;
+    sendRaw(sock, msg);
+  }
   $('netHost').onclick = function(){
     NET.wantSim = false;
-    const k = kit();
-    connect(function(sock){ sendRaw(sock, { t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map }); });
+    NET._role = 'host';
+    connect(hostHello);
   };
   const hostSim = $('netHostSim');
   if(hostSim) hostSim.onclick = function(){
     NET.wantSim = true;
-    const k = kit();
-    connect(function(sock){ sendRaw(sock, { t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map }); });
+    NET._role = 'host';
+    connect(hostHello);
   };
   $('netJoin').onclick = function(){
     NET.wantSim = false;
+    NET._role = 'guest';
     const k = kit();
     connect(function(sock){ sendRaw(sock, { t: 'join', code: $('netCode').value, name: k.name || 'Guest', cls: k.cls, gun: k.gun }); });
   };
+  if(useP2P()){
+    const serverBox = $('netServer');
+    if(serverBox) serverBox.style.display = 'none';
+    const help = document.querySelector('#online .oh');
+    if(help) help.textContent = 'Peer-to-peer. Host a lobby and share the code. The other person opens this same page, enters the code, and joins. You connect directly. If someone cannot connect, the lobby says so. The host runs the match. Bots fill the empty slots.';
+  }
   const simBtn = $('netSim');
   if(simBtn) simBtn.onclick = function(){ addSim(); };
   bindLink();
