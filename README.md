@@ -4,11 +4,17 @@ Top-down toy dart blaster. The single-player game is still `index.html`: open it
 
 https://jonas-bots.github.io/dart-blaster-proto/
 
-Online play is a private server you run yourself. It is not on GitHub Pages. Players join a lobby with a code, pick a team, ready up, and the host starts Arena, Extraction, Capture the Flag, Hide & Seek, Juggernaut, or Defend the Fort. Bots fill every slot a human did not take.
+Online play is peer-to-peer. Two people open the same published page, one hosts, the other joins with the code, and the browsers connect directly. The host runs the match. It is not on the GitHub Pages single-player site. Players pick a team, ready up, and the host starts Arena, Extraction, Capture the Flag, Hide & Seek, Juggernaut, or Defend the Fort. Bots fill every slot a human did not take. A direct connection holds 8 people. If a browser cannot connect, the lobby says so.
+
+The private Node server is still here for the connection check and for play on one machine without the published page. It is not required for the peer-to-peer page.
 
 ## Single player
 
 Open `index.html` in a browser, or use the Pages link. Nothing else has to be running. Arena, Extraction, Hide & Seek, Juggernaut, Capture the Flag, and Defend the Fort are unchanged.
+
+## Online (peer-to-peer)
+
+Open the published page (see the pull request for how to publish it). One player types a name and presses **Host**. The code appears. The other player opens that same page, types the code, and presses **Join**. They connect directly. The server address box is hidden on that page. **Host with a simulated player** opens a second peer on this computer so you can watch another player being synced. The connection row stays **Off** unless you pick Perfect, Typical home, Far away, Poor, or Custom. During a match, with a preset selected, the screen shows ping, jitter, updates per second, frames per second, and whether the other player looks smooth. That line sits under the objective banner.
 
 ## Online (two browsers, one private server)
 

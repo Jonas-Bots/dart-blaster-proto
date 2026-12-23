@@ -2829,13 +2829,7 @@ function drawHUD(inSmoke,blind){
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   const statusBottom=drawModeStatus(status);
   const hudDrop=statusBottom<=50?0:(statusBottom-46);
-  if(window.NET && NET.ownsSim && typeof NET.readout==='function'){
-    const line=NET.readout();
-    if(line){ ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left';
-      const tw=ctx.measureText(line).width, y=Math.max(8, statusBottom+6), w=Math.min(tw+16, W-24);
-      ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,26,8); ctx.fill();
-      ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore(); }
-  }
+  const holdBanner=tacMode()&&game.hold&&game.roundPhase==='play';
   if(tacMode()&&game.hold&&game.roundPhase==='play'){
     const left=Math.max(0,TAC.holdTime-game.hold.t).toFixed(1);
     const txt=game.hold.running?('HOLD '+left+'s'):('HOLD PAUSED '+left+'s');
@@ -2879,6 +2873,18 @@ function drawHUD(inSmoke,blind){
     ctx.font='16px system-ui';
     ctx.fillText(game.matchOver?'':('Next round in '+Math.max(0,game.phaseT).toFixed(1)+'s'+(game.round===3?' — sides swap next':'')),W/2,by+56);
   } else if(game.msgT>0){ ctx.globalAlpha=Math.min(1,game.msgT); ctx.fillStyle='#fff'; ctx.font='bold 22px system-ui'; ctx.fillText(game.msg,W/2,((tacMode()&&game.hold)?128:90)+hudDrop); ctx.globalAlpha=1; }
+  if(window.NET && NET.ownsSim && typeof NET.readout==='function'){
+    const line=NET.readout();
+    if(line){ ctx.save(); ctx.globalAlpha=1; ctx.font='bold 13px system-ui'; ctx.textAlign='left';
+      const tw=ctx.measureText(line).width;
+      let y=statusBottom+8;
+      if(tacMode()&&game.roundPhase==='inter') y=Math.max(y, 58+hudDrop+74+8);
+      else if(game.msgT>0 && game.msg) y=Math.max(y, ((tacMode()&&game.hold)?128:90)+hudDrop+22);
+      if(holdBanner) y=Math.max(y, 52+hudDrop+42+8);
+      const w=Math.min(tw+16, W-24);
+      ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,26,8); ctx.fill();
+      ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore(); }
+  }
   if(p.walking&&!p.dead){ ctx.fillStyle='#fff8'; ctx.font='bold 13px system-ui'; ctx.fillText(touchUI?'WALKING — small quiet footsteps':'WALKING — small quiet footsteps (C or Ctrl)',W/2,H-24); }
   else if(p.aiming){ ctx.fillStyle='#fff8'; ctx.font='bold 13px system-ui'; ctx.fillText('AIMING (silent steps)',W/2,H-24); }
   if(inSmoke){ ctx.fillStyle='#dfe6e9'; ctx.font='bold 15px system-ui'; ctx.fillText('IN SMOKE',W/2,72+hudDrop); }
@@ -3306,6 +3312,8 @@ startGame('arena'); state='menu'; document.getElementById('menu').style.display=
 requestAnimationFrame(frame);
 if(document.body) syncTouchChrome();
 </script>
+<script src="sim-source.cjs"></script>
+<script src="p2p-play.js"></script>
 <script src="link.js"></script>
 <script src="mp.js"></script>
 </body>
