@@ -2829,13 +2829,6 @@ function drawHUD(inSmoke,blind){
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   const statusBottom=drawModeStatus(status);
   const hudDrop=statusBottom<=50?0:(statusBottom-46);
-  if(window.NET && NET.ownsSim && typeof NET.readout==='function'){
-    const line=NET.readout();
-    if(line){ ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left';
-      const tw=ctx.measureText(line).width, y=Math.max(8, statusBottom+6), w=Math.min(tw+16, W-24);
-      ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,26,8); ctx.fill();
-      ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore(); }
-  }
   if(tacMode()&&game.hold&&game.roundPhase==='play'){
     const left=Math.max(0,TAC.holdTime-game.hold.t).toFixed(1);
     const txt=game.hold.running?('HOLD '+left+'s'):('HOLD PAUSED '+left+'s');
@@ -2844,6 +2837,28 @@ function drawHUD(inSmoke,blind){
     ctx.fillStyle=game.hold.running?'rgba(255,72,28,.94)':'rgba(24,24,24,.9)';
     roundRect(ctx,W/2-tw/2,52+hudDrop,tw,42,12); ctx.fill();
     ctx.fillStyle='#fff'; ctx.fillText(txt,W/2,81+hudDrop);
+  }
+  if(window.NET){
+    const preset=NET.linkName&&NET.linkName!=='off';
+    let bannerBottom=0;
+    if(tacMode()&&game.hold&&game.roundPhase==='play') bannerBottom=52+hudDrop+42;
+    NET.hudReadout={show:false,y:0,h:0,bottom:0,bannerBottom:bannerBottom};
+    if(NET.ownsSim&&preset&&typeof NET.readout==='function'){
+      const line=NET.readout();
+      if(line){
+        let floor=statusBottom;
+        if(bannerBottom) floor=Math.max(floor,bannerBottom);
+        if(tacMode()&&game.roundPhase==='inter') floor=Math.max(floor,58+hudDrop+74);
+        if(bannerBottom&&game.msgT>0) floor=Math.max(floor,128+hudDrop+4);
+        if(inSmoke) floor=Math.max(floor,72+hudDrop+10);
+        const y=floor+8, h=26;
+        ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left';
+        const w=Math.min(ctx.measureText(line).width+16, W-24);
+        ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,h,8); ctx.fill();
+        ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore();
+        NET.hudReadout={show:true,y:y,h:h,bottom:y+h,bannerBottom:bannerBottom,preset:NET.linkName};
+      }
+    }
   }
   if(mode==='fort' && game.fort){
     const F=game.fort, defs=F.roster||ents.filter(e=>e.team===1), x0=W-218, y0=62+hudDrop;

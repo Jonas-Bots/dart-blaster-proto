@@ -1,0 +1,11 @@
+{
+  "name": "dart-blaster",
+  "private": true,
+  "description": "Dart Blaster. One process serves the page and the multiplayer server.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server/index.js"
+  }
+}
