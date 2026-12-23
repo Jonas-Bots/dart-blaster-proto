@@ -4,27 +4,17 @@ Top-down toy dart blaster. The single-player game is still `index.html`: open it
 
 https://jonas-bots.github.io/dart-blaster-proto/
 
-Online play is a private server you run yourself. It is not on GitHub Pages. Players join a lobby with a code, pick a team, ready up, and the host starts Arena, Extraction, Capture the Flag, Hide & Seek, Juggernaut, or Defend the Fort. Bots fill every slot a human did not take.
+Multiplayer is one Render link. That service serves this page and runs the lobby server in the same process, so everyone who opens the link joins the same lobbies. The page connects to that server on its own. GitHub Pages stays the single-player site. Players join a lobby with a code, pick a team, ready up, and the host starts Arena, Extraction, Capture the Flag, Hide & Seek, Juggernaut, or Defend the Fort. Bots fill every slot a human did not take.
 
 ## Single player
 
 Open `index.html` in a browser, or use the Pages link. Nothing else has to be running. Arena, Extraction, Hide & Seek, Juggernaut, Capture the Flag, and Defend the Fort are unchanged.
 
-## Online (two browsers, one private server)
+## Online (one Render link)
 
-The server needs Node.js 18 or newer. From this folder:
+Open the Render service URL and share that same link. Host and Join use this page's own host. There is no address to type. On GitHub Pages the single-player game is unchanged, and the online box there still points at a server you name.
 
-```bash
-cd server
-npm install
-npm start
-```
-
-That listens on `0.0.0.0:8787` and also serves the game page. On the machine running it, open:
-
-http://127.0.0.1:8787/
-
-A friend on the same network opens `http://<this-computer's-LAN-IP>:8787/`. The page's server box should already say `ws://` plus that same host. If you opened the GitHub Pages build instead, type the address yourself, for example `ws://192.168.1.20:8787`.
+The blueprint is `render.yaml`: one web service, plan `free`, Node 22. Render sets `PORT`. The process binds `0.0.0.0` and serves the page and the WebSocket on that port.
 
 1. Both players pick a kit. The host's map is the one the match uses.
 2. One player types a name and presses **Host**. A four-letter code appears. The host starts on the left team.
@@ -47,7 +37,34 @@ Defend the Fort uses the same rules as the single-player mode. In the lobby, the
 
 A host who is alone can ready up and start with bots. Closing the page before the match hands the host role to the next player still in the lobby.
 
-From the lobby, the host can press **Add simulated player** (or **Host with a simulated player** before the room opens). That player is a second connection to this server. It joins, readies, and then moves, aims, and fires, so you can watch another player being synced. It is not a server-side bot. The connection row stays on **Off** unless you change it. **Perfect**, **Typical home**, **Far away**, and **Poor** delay and drop the real traffic. **Custom** takes a delay, a jitter, and a loss percent. During a match the screen shows ping, jitter, updates per second, frames per second, and whether the other player looks smooth, a little jumpy, stuttering, or snapping.
+From the lobby, the host can press **Add simulated player** (or **Host with a simulated player** before the room opens). That player is a second connection to this server. It joins, readies, and then moves, aims, and fires, so you can watch another player being synced. It is not a server-side bot. It stays off unless you press that button. The connection row stays on **Off** unless you change it. **Perfect**, **Typical home**, **Far away**, and **Poor** delay and drop the real traffic. **Custom** takes a delay, a jitter, and a loss percent. During a match the screen shows ping, jitter, updates per second, frames per second, and whether the other player looks smooth, a little jumpy, stuttering, or snapping, and only while a preset is selected. That line sits under the objective banner.
+
+A free Render web service is enough. WebSockets stay up, and an incoming WebSocket message keeps the free instance awake. It sleeps after 15 minutes with no page loads and no WebSocket messages, then the next visit wakes it in about a minute. Render shows a loading page while it wakes. The Hobby workspace includes 750 free instance hours and 5 GB of outbound bandwidth a month, at $0. This blueprint does not create a paid service. Snapshots are the outbound traffic, so a few hours of play in a month fit in that 5 GB; past it, Render suspends free services until the next month unless the workspace has a card, in which case extra bandwidth is $0.15 per GB.
+
+### Connect Render once
+
+1. Sign in at https://dashboard.render.com. GitHub login is enough. Stay on the Hobby workspace, which is $0.
+2. Choose **New**, then **Blueprint**.
+3. Select the repo `Jonas-Bots/dart-blaster-proto`.
+4. Use the branch for this pull request. Do not use `main`. `main` is the GitHub Pages single-player site and does not run this server.
+5. Confirm the service name `dart-blaster` and plan **Free**, then apply the blueprint.
+6. When the deploy is live, open the `onrender.com` URL from the dashboard. That URL is the link the team shares.
+
+No API key belongs in the repo. `DART_TEST` stays unset, so it stays off.
+
+## Local check
+
+The connection check and a local server are for trying a change on one computer. The team plays on the Render link above.
+
+The server needs Node.js 18 or newer. From this folder:
+
+```bash
+cd server
+npm install
+npm start
+```
+
+That listens on `0.0.0.0:8787` and also serves the game page. Open http://127.0.0.1:8787/ . Host and Join use that same page.
 
 Other host and port:
 
@@ -55,9 +72,7 @@ Other host and port:
 node index.js --host 0.0.0.0 --port 8790
 ```
 
-`HOST` and `PORT` environment variables do the same job.
-
-Stop the server with Ctrl+C. Closing the page during a match turns that player into a bot. This build has no public relay and no accounts.
+`HOST` and `PORT` environment variables do the same job. Stop the server with Ctrl+C. Closing the page during a match turns that player into a bot. This build has no accounts.
 
 ## Connection check
 

@@ -57,9 +57,17 @@
     stats.frames = stats.frames.filter(function(t){ return t >= cut; });
     stats.stutter = stats.stutter.filter(function(s){ return s.t >= cut; });
   }
+  function hostedHere(){
+    return location.protocol !== 'file:' && !/(^|\.)github\.io$/.test(location.hostname);
+  }
   function defaultServer(){
-    if(location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname)) return 'ws://127.0.0.1:8787';
+    if(!hostedHere()) return 'ws://127.0.0.1:8787';
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
+  }
+  function serverUrl(){
+    if(hostedHere()) return defaultServer();
+    const box = $('netServer');
+    return box ? box.value.trim() : '';
   }
   function status(text){ const el = $('netStatus'); if(el) el.textContent = text || ''; }
   function kit(){
@@ -93,7 +101,8 @@
 
   function connect(sendHello){
     stopSim();
-    const url = $('netServer').value.trim();
+    const url = serverUrl();
+    if(!url){ status('That server address is not valid.'); return; }
     if(ws){ try { ws.close(); } catch(e){} ws = null; }
     NET.ownsSim = false;
     shownOver = false;
@@ -101,9 +110,13 @@
     try { sock = new WebSocket(url); }
     catch(e){ status('That server address is not valid.'); return; }
     ws = sock;
-    status('Connecting to ' + url + '…');
+    status(hostedHere() ? 'Connecting…' : ('Connecting to ' + url + '…'));
     sock.onopen = function(){ try { initAudio(); } catch(e){} sendHello(sock); };
-    sock.onerror = function(){ status('Could not reach the server. Start it, then use its address.'); };
+    sock.onerror = function(){
+      status(hostedHere()
+        ? 'Could not reach this server. If it was asleep, wait a minute and press Host or Join again.'
+        : 'Could not reach the server. Start it, then use its address.');
+    };
     sock.onclose = function(){
       if(ws !== sock) return;
       ws = null;
@@ -579,7 +592,7 @@
   }
   function addSim(){
     if(sim || !NET.code) return;
-    const url = ($('netServer').value || '').trim();
+    const url = serverUrl();
     let sock;
     try { sock = new WebSocket(url); }
     catch(e){ status('That server address is not valid.'); return; }
@@ -634,6 +647,12 @@
   }
 
   $('netServer').value = defaultServer();
+  if(hostedHere()){
+    const box = $('netServer');
+    if(box) box.hidden = true;
+    const oh = document.querySelector('#online .oh');
+    if(oh) oh.textContent = 'Everyone who opens this link is on the same server. Host a lobby, share the code, pick a team, and ready up. The host picks Arena, Extraction, CTF, Hide & Seek, Juggernaut, or Defend the Fort and starts. Bots fill the empty slots. The kit and map above are what you bring in. Hide & Seek ignores the kit. Defend the Fort plays on the fort map.';
+  }
   $('netHost').onclick = function(){
     NET.wantSim = false;
     const k = kit();

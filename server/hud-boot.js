@@ -144,10 +144,34 @@ async function playMode(browser, mode){
     fort: window.__netdbg && __netdbg.fort,
     link: window.NET && NET.readout ? NET.readout() : '',
   }));
+  let layout = null;
+  if(mode === 'extract' || mode === 'ctf'){
+    layout = await host.evaluate(() => {
+      const prev = NET.linkName;
+      NET.linkName = 'off';
+      game.hold = { t: 3.2, running: true, team: player.team, site: 'B' };
+      game.roundPhase = 'play';
+      game.msgT = 0;
+      render();
+      const hidden = !(NET.hudReadout && NET.hudReadout.show);
+      const hiddenBanner = NET.hudReadout ? NET.hudReadout.bannerBottom : 0;
+      NET.linkName = 'home';
+      render();
+      const on = NET.hudReadout ? {
+        show: !!NET.hudReadout.show, y: NET.hudReadout.y, h: NET.hudReadout.h, bottom: NET.hudReadout.bottom,
+        bannerBottom: NET.hudReadout.bannerBottom,
+      } : null;
+      NET.linkName = prev;
+      game.hold = null;
+      render();
+      return { hidden, hiddenBanner, on };
+    });
+    console.log(mode, 'readout layout', JSON.stringify(layout));
+  }
   const errors = host._errors.concat(guest._errors);
   await host.close();
   await guest.close();
-  return { grewH, grewG, info, errors };
+  return { grewH, grewG, info, errors, layout };
 }
 
 async function main(){
@@ -224,6 +248,20 @@ async function main(){
     const readout = await lobby.evaluate(() => NET.readout());
     console.log('readout', readout);
     if(!/other player/.test(readout)) problems.push('readout missing: ' + readout);
+    const box = await lobby.evaluate(() => {
+      render();
+      const on = NET.hudReadout ? { show: !!NET.hudReadout.show, y: NET.hudReadout.y } : null;
+      const prev = NET.linkName;
+      NET.linkName = 'off';
+      render();
+      const offShown = !!(NET.hudReadout && NET.hudReadout.show);
+      NET.linkName = prev;
+      render();
+      return { on, offShown, link: NET.linkName };
+    });
+    console.log('readout box', JSON.stringify(box));
+    if(!box.on || !box.on.show) problems.push('readout hidden while a preset is selected');
+    if(box.offShown) problems.push('readout shown while connection is off');
     await shot(lobby, 'match-readout');
     const lobbyErrors = lobby._errors.slice();
     const grew = (await framesGrew(lobby)).grew;
@@ -240,6 +278,12 @@ async function main(){
       if(r.info.mode !== mode) problems.push(mode + ' mode is ' + r.info.mode);
       if(r.errors.length) problems.push(mode + ' ' + r.errors.join('; '));
       if(mode === 'fort' && !(r.info.fort && r.info.fort.hp)) problems.push('fort snapshot missing');
+      if(r.layout){
+        if(!r.layout.hidden) problems.push(mode + ' readout shown with connection off');
+        const on = r.layout.on;
+        if(!on || !on.show) problems.push(mode + ' readout hidden while a preset is selected');
+        else if(!(on.bannerBottom > 0) || on.y < on.bannerBottom + 8) problems.push(mode + ' readout covers the objective banner ' + JSON.stringify(on));
+      }
     }
   } finally {
     await browser.close().catch(() => {});

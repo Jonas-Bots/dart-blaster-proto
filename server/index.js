@@ -13,6 +13,7 @@ function arg(name, fallback){
   if(i >= 0 && argv[i + 1]) return argv[i + 1];
   return fallback;
 }
+// Render sets PORT and reaches the process on 0.0.0.0. HOST and PORT still override locally.
 const HOST = arg('--host', process.env.HOST || '0.0.0.0');
 const PORT = Number(arg('--port', process.env.PORT || 8787));
 const TEST = process.env.DART_TEST === '1';
@@ -286,5 +287,10 @@ server.listen(PORT, HOST, () => {
   console.log('  page   http://' + shown + ':' + PORT + '/');
   console.log('  socket ws://' + shown + ':' + PORT);
   console.log('  bind   ' + HOST + ':' + PORT);
-  console.log('Friends on this network use this machine\'s LAN address and port ' + PORT + '.');
+  if(process.env.RENDER_EXTERNAL_URL){
+    console.log('  public ' + process.env.RENDER_EXTERNAL_URL);
+    console.log('Everyone opens that link. The page connects to this same server.');
+  } else {
+    console.log('Friends on this network use this machine\'s LAN address and port ' + PORT + '.');
+  }
 });
