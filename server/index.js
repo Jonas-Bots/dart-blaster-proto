@@ -52,6 +52,7 @@ function lobbyView(L, you){
   const ready = allReady(L);
   return {
     t: 'lobby', code: L.code, map: L.map, mode: L.mode || 'arena', started: L.started,
+    notice: L.notice || '',
     you: {
       id: you.id, name: you.name, team: you.team, ready: !!you.ready, host: !!you.host,
       canStart: !!you.host && ready && !L.started,
@@ -123,6 +124,12 @@ function onMessage(ws, raw){
   let m;
   try { m = JSON.parse(raw); } catch(e){ return; }
   if(!m || typeof m.t !== 'string') return;
+  if(m.t === 'ping'){
+    send(ws, { t: 'pong', id: m.id, t0: m.t0 });
+    return;
+  }
+  if(m.t === 'host' && ws._lobby){ send(ws, lobbyView(ws._lobby, ws._human)); return; }
+  if(m.t === 'join' && ws._lobby){ send(ws, lobbyView(ws._lobby, ws._human)); return; }
   if(m.t === 'host' && !ws._lobby){
     const code = makeCode();
     const L = { code, map: typeof m.map === 'string' ? m.map : 'woods', mode: gameMode(m.mode), humans: [], started: false, world: null };
@@ -176,6 +183,22 @@ function onMessage(ws, raw){
     if(!ws._human.host){ send(ws, { t: 'err', error: 'Only the host picks the mode.' }); return; }
     const mode = gameMode(m.mode);
     if(L.mode !== mode){
+      if(mode === 'fort'){
+        if(L.humans.length > 3){
+          send(ws, { t: 'err', error: 'Defend the Fort holds 3 defenders. The right side is the attacking waves, so this lobby has too many players to switch.' });
+          return;
+        }
+        let moved = false;
+        for(const h of L.humans){
+          if(h.team !== 1){ h.team = 1; h.ready = false; moved = true; }
+        }
+        L.mode = 'fort';
+        for(const h of L.humans) h.ready = false;
+        L.notice = moved ? 'Moved everyone onto the defending side. The right side is the attacking waves.' : '';
+        broadcastLobby(L);
+        L.notice = '';
+        return;
+      }
       const next = Object.assign({}, L, { mode: mode });
       if(teamCount(L, 1) > teamCap(next, 1) || teamCount(L, 2) > teamCap(next, 2)){
         send(ws, { t: 'err', error: 'Too many players on a team for that mode.' });
@@ -241,6 +264,7 @@ setInterval(() => {
     if(!L.world) continue;
     try { L.world.step(dt); } catch(e){ console.error('sim', L.code, e); continue; }
     if(!snapNow) continue;
+    L._snapN = (L._snapN || 0) + 1;
     for(const h of L.humans){
       try {
         const snap = L.world.snapshot(h.id);
@@ -250,7 +274,7 @@ setInterval(() => {
             ? hs.map(p => ({ id: p.id, name: p.name, team: p.team, hp: p.hp, dead: p.dead }))
             : hs;
         }
-        if(snap) send(h.ws, Object.assign({ t: 'snap' }, snap));
+        if(snap) send(h.ws, Object.assign({ t: 'snap', n: L._snapN }, snap));
       } catch(e){ console.error('snap', e); }
     }
   }

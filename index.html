@@ -68,6 +68,11 @@
   .netcol h3.left{color:#7bed9f}
   .netcol h3.right{color:#ff7675}
   #netTeam1,#netTeam2{font-size:14px;line-height:1.45;min-height:1.4em}
+  #netLink{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;justify-content:center;margin:4px 0}
+  #netLink button{font-size:14px;padding:7px 10px}
+  #netLink input{width:64px}
+  #netLink label{font-size:13px;color:#fff}
+  #netLink input:disabled{opacity:.45}
   .online button.on{outline:2px solid #ffd166}
   .online button:disabled{opacity:.45;cursor:default}
   #fsBtn{position:fixed;z-index:8;top:calc(8px + env(safe-area-inset-top));left:calc(8px + env(safe-area-inset-left));
@@ -166,6 +171,7 @@
       <input id="netName" maxlength="16" placeholder="Name" autocomplete="off">
       <input id="netServer" spellcheck="false" autocomplete="off" aria-label="Server address">
       <button type="button" id="netHost">Host</button>
+      <button type="button" class="alt" id="netHostSim">Host with a simulated player</button>
       <input id="netCode" maxlength="4" placeholder="CODE" autocomplete="off" aria-label="Lobby code">
       <button type="button" class="alt" id="netJoin">Join</button>
     </div>
@@ -182,6 +188,19 @@
       <button type="button" id="netJugg">Juggernaut</button>
       <button type="button" id="netFort">Defend the Fort</button>
       <p class="oh" id="netModeHelp"></p>
+      <div id="netLink">
+        <span>Connection</span>
+        <button type="button" data-link="off" class="on">Off</button>
+        <button type="button" data-link="perfect">Perfect</button>
+        <button type="button" data-link="home">Typical home</button>
+        <button type="button" data-link="far">Far away</button>
+        <button type="button" data-link="poor">Poor</button>
+        <button type="button" data-link="custom">Custom</button>
+        <label>Delay <input id="netDelay" type="number" min="0" max="2000" value="40" disabled> ms</label>
+        <label>Jitter <input id="netJitter" type="number" min="0" max="1000" value="15" disabled> ms</label>
+        <label>Loss <input id="netLoss" type="number" min="0" max="50" step="0.1" value="1" disabled> %</label>
+      </div>
+      <button type="button" id="netSim">Add simulated player</button>
       <button type="button" id="netLeft">Left team</button>
       <button type="button" class="alt" id="netRight">Right team</button>
       <button type="button" id="netReady">Ready</button>
@@ -2744,11 +2763,11 @@ function drawHUD(inSmoke,blind){
     if(s.type==='shot'){ ctx.beginPath(); ctx.arc(psx,psy,R+9,ang-wid/3,ang+wid/3); ctx.stroke(); }
   }
   // ---- objective markers (not while the team is down: a carried objective would point at an enemy)
-  if(!teamDown()&&mode==='extract'&&!(artifact&&artifact.hidden)){
+  if(!teamDown()&&mode==='extract'&&artifact&&!artifact.hidden){
     const tgt=[]; const A=artifact;
-    if(!A.carrier || A.carrier!==p) tgt.push([A.x,A.y,'#ffd166']);
-    if(p.team===1 || A.carrier){ tgt.push([zone.B.x,zone.B.y,'#7bed9f']); if(zone.C) tgt.push([zone.C.x,zone.C.y,'#4cc9f0']); }
-    for(const [x,y,c] of tgt){ const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue;
+    if(A.x!=null && (!A.carrier || A.carrier!==p)) tgt.push([A.x,A.y,'#ffd166']);
+    if(zone&&zone.B&&(p.team===1 || A.carrier)){ tgt.push([zone.B.x,zone.B.y,'#7bed9f']); if(zone.C) tgt.push([zone.C.x,zone.C.y,'#4cc9f0']); }
+    for(const [x,y,c] of tgt){ if(x==null||y==null) continue; const sx=(x-cam.x)*z+W/2, sy=(y-cam.y)*z+H/2; if(sx>20&&sx<W-20&&sy>20&&sy<H-20) continue;
       ringMarker(psx,psy,Math.atan2(y-ear.y,x-ear.x),CFG.playerR*z+70,c,10,.9); }
   }
   if(mode==='jugg'){ const J=ents.find(e=>e.jugg); if(J&&J!==p&&!J.dead){ const sx=(J.x-cam.x)*z+W/2, sy=(J.y-cam.y)*z+H/2, ang=Math.atan2(J.y-p.y,J.x-p.x);
@@ -2790,22 +2809,33 @@ function drawHUD(inSmoke,blind){
   let status='';
   if(mode==='arena'){ const mine=(player&&player.team)||1, them=mine===1?2:1; const lobby=(window.NET&&NET.ownsSim&&NET.code)?('   lobby '+NET.code):'';
     status=`ARENA 5v5   ${mmss(game.limit-game.time)}   Your team ${game.tags[mine]}  vs  ${game.tags[them]}   (first to ${game.tagGoal})   Your tags ${game.score}${lobby}`; }
-  if(mode==='extract'){ const A=artifact; const st=A.carrier?(A.carrier===p?'YOU HAVE IT':A.carrier.team===p.team?'ALLY HAS IT':'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
-    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
+  if(mode==='extract'){ const A=artifact;
+    if(!A) status='EXTRACTION';
+    else { const st=A.carrier?(A.carrier===p?'YOU HAVE IT':A.carrier.team===p.team?'ALLY HAS IT':'ENEMY HAS IT'):(A.home?'AT A':'DROPPED');
+    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss((game.limit||0)-game.time);
     const site=game.siteLocked?('SITE '+game.siteLocked+' LOCKED'):(playerSiteChoice()?('heading '+playerSiteChoice()):'choose B or C');
-    status=`R${game.round} ${p.team===1?'ATTACK':'DEFEND'}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  ${site}  Artifact ${st}`; }
+    status=`R${game.round||1} ${p.team===1?'ATTACK':'DEFEND'}  ${clock}  You ${game.youWins||0}-${game.themWins||0}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  ${site}  Artifact ${st}`; } }
   if(mode==='hns'){ const net=window.NET&&NET.ownsSim;
     const left=net&&game.hnsLeft!=null?game.hnsLeft:ents.filter(e=>e.team===2&&!e.out).length;
     const skLives=net&&game.hnsLives!=null?game.hnsLives:ents.find(e=>e.team===1).lives;
     status = game.hidePhase>0 ? `${p.team===1?'SEEKER':'HIDER'}   Hiding... ${Math.ceil(game.hidePhase)}s` : `${p.team===1?'SEEKER':'HIDER'}   ${mmss(game.limit-(game.time-15))}   Hiders ${left}/10   Seeker lives ${skLives}`; }
   if(mode==='jugg'){ const J=ents.find(e=>e.jugg); const nm=(J&&J.name)||game.juggName||((game.juggBoard||[]).find(r=>r.jugg)||{}).name||''; status=(p.jugg?'YOU ARE THE JUGGERNAUT':'JUGGERNAUT')+'   '+mmss(game.limit-game.time)+'   Your points '+(p.jpts||0)+'   (first to '+(game.goal||15)+')'+(!p.jugg&&nm?'   Juggernaut: '+nm:''); }
-  if(mode==='ctf'){ const st=F=>F.carrier?(F.carrier===p?'YOU HAVE IT':F.carrier.team===p.team?'YOUR TEAM':'ENEMY'):F.atHome?'HOME':'DROPPED'; const my=game.flags[p.team], en=game.flags[3-p.team];
-    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss(game.limit-game.time);
-    status=`CTF R${game.round}  ${clock}  You ${game.youWins}-${game.themWins}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  Your flag ${st(my)}  Enemy flag ${st(en)}`; }
+  if(mode==='ctf'){ const flags=game&&game.flags; const st=F=>!F?'…':(F.carrier?(F.carrier===p?'YOU HAVE IT':F.carrier.team===p.team?'YOUR TEAM':'ENEMY'):(F.atHome?'HOME':'DROPPED'));
+    if(!flags) status='CAPTURE THE FLAG';
+    else { const my=flags[p.team], en=flags[3-p.team];
+    const clock=(game.hold&&game.hold.running&&game.time>=game.limit)?'OT':mmss((game.limit||0)-game.time);
+    status=`CTF R${game.round||1}  ${clock}  You ${game.youWins||0}-${game.themWins||0}  alive ${tacAlive(p.team)}v${tacAlive(3-p.team)}  Your flag ${st(my)}  Enemy flag ${st(en)}`; } }
   if(mode==='fort' && game.fort){ const F=game.fort, left=F.enemies!=null?F.enemies:ents.filter(e=>e.team===2&&!e.dead).length;
     status='DEFEND THE FORT   Wave '+F.wave+'   Point HP '+F.hp+'/'+F.maxHp+'   Time '+mmss(game.time)+'   Enemies '+left+'   Tags '+game.score; }
   const statusBottom=drawModeStatus(status);
   const hudDrop=statusBottom<=50?0:(statusBottom-46);
+  if(window.NET && NET.ownsSim && typeof NET.readout==='function'){
+    const line=NET.readout();
+    if(line){ ctx.save(); ctx.font='bold 13px system-ui'; ctx.textAlign='left';
+      const tw=ctx.measureText(line).width, y=Math.max(8, statusBottom+6), w=Math.min(tw+16, W-24);
+      ctx.fillStyle='rgba(0,0,0,.62)'; roundRect(ctx,12,y,w,26,8); ctx.fill();
+      ctx.fillStyle='#f1f2f6'; ctx.fillText(line,20,y+17); ctx.restore(); }
+  }
   if(tacMode()&&game.hold&&game.roundPhase==='play'){
     const left=Math.max(0,TAC.holdTime-game.hold.t).toFixed(1);
     const txt=game.hold.running?('HOLD '+left+'s'):('HOLD PAUSED '+left+'s');
@@ -3276,6 +3306,7 @@ startGame('arena'); state='menu'; document.getElementById('menu').style.display=
 requestAnimationFrame(frame);
 if(document.body) syncTouchChrome();
 </script>
+<script src="link.js"></script>
 <script src="mp.js"></script>
 </body>
 </html>

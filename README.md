@@ -47,6 +47,8 @@ Defend the Fort uses the same rules as the single-player mode. In the lobby, the
 
 A host who is alone can ready up and start with bots. Closing the page before the match hands the host role to the next player still in the lobby.
 
+From the lobby, the host can press **Add simulated player** (or **Host with a simulated player** before the room opens). That player is a second connection to this server. It joins, readies, and then moves, aims, and fires, so you can watch another player being synced. It is not a server-side bot. The connection row stays on **Off** unless you change it. **Perfect**, **Typical home**, **Far away**, and **Poor** delay and drop the real traffic. **Custom** takes a delay, a jitter, and a loss percent. During a match the screen shows ping, jitter, updates per second, frames per second, and whether the other player looks smooth, a little jumpy, stuttering, or snapping.
+
 Other host and port:
 
 ```bash
@@ -56,5 +58,17 @@ node index.js --host 0.0.0.0 --port 8790
 `HOST` and `PORT` environment variables do the same job.
 
 Stop the server with Ctrl+C. Closing the page during a match turns that player into a bot. This build has no public relay and no accounts.
+
+## Connection check
+
+One computer can play against the simulated player, or run every mode under each connection preset. The check starts its own server. `DART_TEST` stays off.
+
+```bash
+cd server
+npm install
+npm run check
+```
+
+To play instead of running the check, use `npm start` in `server` and open http://127.0.0.1:8787/ . Host with a simulated player, pick a connection preset if you want one, ready up, and start. See `server/README.md`.
 
 Arena, Extraction, Capture the Flag, Hide & Seek, Juggernaut, and Defend the Fort can all be played on this server.

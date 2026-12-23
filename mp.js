@@ -10,8 +10,53 @@
   const dartPool = new Map();
   const smokePuffs = new Map();
   let lastHumans = null;
+  const stats = { rtts: [], snaps: [], frames: [], stutter: [] };
+  const drawPrev = new Map();
+  let pingAcc = 0;
+  let pingSeq = 0;
+  let sim = null;
+  NET.linkName = 'off';
+  NET.linkCustom = { delay: 40, jitter: 15, loss: 1 };
+  NET.lastN = 0;
+  NET.wantSim = false;
 
   function $(id){ return document.getElementById(id); }
+  function linkApi(){ return window.DART_LINK || null; }
+  function activeProfile(){
+    const L = linkApi();
+    if(!L || NET.linkName === 'off') return null;
+    if(NET.linkName === 'custom'){
+      return L.normalize({
+        delay: NET.linkCustom.delay, jitter: NET.linkCustom.jitter,
+        loss: (Number(NET.linkCustom.loss) || 0) / 100, label: 'Custom',
+      });
+    }
+    return L.normalize(L.PRESETS[NET.linkName] || null);
+  }
+  function sendRaw(sock, obj){
+    if(!sock || sock.readyState !== 1) return;
+    const data = JSON.stringify(obj);
+    const go = function(){ try { if(sock.readyState === 1) sock.send(data); } catch(e){} };
+    const L = linkApi();
+    if(!L){ go(); return; }
+    L.deliver(activeProfile(), go);
+  }
+  function takeMessage(raw, fn){
+    const go = function(){
+      let m; try { m = JSON.parse(raw); } catch(e){ return; }
+      fn(m);
+    };
+    const L = linkApi();
+    if(!L){ go(); return; }
+    L.deliver(activeProfile(), go);
+  }
+  function pruneStats(now){
+    const cut = now - 4000;
+    stats.rtts = stats.rtts.filter(function(s){ return s.t >= cut; });
+    stats.snaps = stats.snaps.filter(function(t){ return t >= cut; });
+    stats.frames = stats.frames.filter(function(t){ return t >= cut; });
+    stats.stutter = stats.stutter.filter(function(s){ return s.t >= cut; });
+  }
   function defaultServer(){
     if(location.protocol === 'file:' || /(^|\.)github\.io$/.test(location.hostname)) return 'ws://127.0.0.1:8787';
     return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host;
@@ -26,15 +71,28 @@
     };
   }
   NET.poke = function(k){ NET.edge[k] = true; };
+  function stopSim(){
+    if(!sim) return;
+    if(sim.timer) clearInterval(sim.timer);
+    if(sim.teamTimer) clearInterval(sim.teamTimer);
+    const s = sim.sock;
+    sim = null;
+    try { if(s) s.close(); } catch(e){}
+    const btn = $('netSim');
+    if(btn){ btn.disabled = false; btn.textContent = 'Add simulated player'; }
+  }
   NET.leave = function(){
     NET.ownsSim = false;
     NET.code = '';
+    NET.wantSim = false;
     shownOver = false;
+    stopSim();
     showDoor();
     if(ws){ const s = ws; ws = null; try { s.close(); } catch(e){} }
   };
 
   function connect(sendHello){
+    stopSim();
     const url = $('netServer').value.trim();
     if(ws){ try { ws.close(); } catch(e){} ws = null; }
     NET.ownsSim = false;
@@ -52,10 +110,7 @@
       if(NET.ownsSim){ NET.ownsSim = false; status('Disconnected from the server.'); }
       else if(NET.lobby){ showDoor(); status('Disconnected from the server.'); }
     };
-    sock.onmessage = function(ev){
-      let m; try { m = JSON.parse(ev.data); } catch(e){ return; }
-      onMsg(m);
-    };
+    sock.onmessage = function(ev){ takeMessage(ev.data, onMsg); };
   }
 
   function showDoor(){
@@ -122,13 +177,21 @@
       : 'Arena 5v5. Left and right, up to 5 a side. Bots fill the rest.';
     const players = m.players || [];
     const nReady = players.filter(function(p){ return p.ready; }).length;
-    if(you.host && you.canStart) status('Everyone is ready. Start the match.');
+    if(m.notice) status(m.notice);
+    else if(you.host && you.canStart) status('Everyone is ready. Start the match.');
     else if(you.host) status('Ready ' + nReady + ' of ' + players.length + '. You can start once everyone is ready.');
     else if(players.length && nReady === players.length) status('Everyone is ready. Waiting for the host to start.');
     else status('Pick a side, then ready up. Ready ' + nReady + ' of ' + players.length + '.');
     window.__netdbg = window.__netdbg || {};
     window.__netdbg.code = NET.code;
-    window.__netdbg.lobby = { code: m.code, you: you, players: players };
+    window.__netdbg.lobby = { code: m.code, you: you, players: players, mode: m.mode, notice: m.notice || '' };
+    const simBtn = $('netSim');
+    if(simBtn){
+      simBtn.style.display = you.host ? '' : 'none';
+      simBtn.disabled = !!sim;
+      simBtn.textContent = sim ? 'Simulated player in' : 'Add simulated player';
+    }
+    if(NET.wantSim && you.host && !sim){ NET.wantSim = false; addSim(); }
   }
   function sendLobby(msg){
     window.__sent = { t: msg.t, state: ws ? ws.readyState : -1 };
@@ -136,9 +199,14 @@
     const k = kit();
     msg.cls = k.cls;
     msg.gun = k.gun;
-    ws.send(JSON.stringify(msg));
+    sendRaw(ws, msg);
   }
   function onMsg(m){
+    if(m.t === 'pong'){
+      const rtt = performance.now() - Number(m.t0);
+      if(rtt >= 0 && rtt < 10000) stats.rtts.push({ t: performance.now(), rtt: rtt });
+      return;
+    }
     if(m.t === 'err'){ status(m.error || 'Could not join.'); return; }
     if(m.t === 'lobby'){ renderLobby(m); return; }
     if(m.t === 'start'){
@@ -146,7 +214,14 @@
       beginMatch(m.map, m.mode);
       return;
     }
-    if(m.t === 'snap') apply(m);
+    if(m.t === 'snap'){
+      stats.snaps.push(performance.now());
+      if(typeof m.n === 'number'){
+        if(NET.lastN && m.n <= NET.lastN) return;
+        NET.lastN = m.n;
+      }
+      apply(m);
+    }
   }
 
   function beginMatch(map, mode){
@@ -154,6 +229,19 @@
     shownOver = false;
     const playMode = mode === 'extract' || mode === 'ctf' || mode === 'hns' || mode === 'jugg' || mode === 'fort' ? mode : 'arena';
     D.mode = playMode;
+    NET.lastN = 0;
+    if((playMode === 'extract' || playMode === 'ctf') && D.game){
+      if(D.game.round == null) D.game.round = 1;
+      if(D.game.youWins == null) D.game.youWins = 0;
+      if(D.game.themWins == null) D.game.themWins = 0;
+      if(!D.game.roundPhase) D.game.roundPhase = 'play';
+      if(playMode === 'ctf' && !D.game.flags){
+        D.game.flags = {
+          1: { team: 1, atHome: true, carrier: null, hidden: true, x: null, y: null },
+          2: { team: 2, atHome: true, carrier: null, hidden: true, x: null, y: null },
+        };
+      }
+    }
     if(playMode === 'jugg' && D.game){
       D.game.goal = 15;
       D.game.limit = 240;
@@ -370,12 +458,43 @@
       gun: (D.mode === 'fort' && p.dead) ? D.playerGun : '',
     };
     NET.edge.q = NET.edge.e = NET.edge.dash = NET.edge.spec = false;
-    ws.send(JSON.stringify(msg));
+    sendRaw(ws, msg);
   }
 
+  function sampleSmooth(dt){
+    const now = performance.now();
+    const L = linkApi();
+    const live = new Set();
+    for(const e of D.ents || []){
+      if(!e || e._you || !e.human) continue;
+      live.add(e);
+      let prev = drawPrev.get(e);
+      if(!prev){ prev = {}; drawPrev.set(e, prev); }
+      if(!L) continue;
+      const err = L.smoothSample(prev, e.x, e.y, dt);
+      if(err != null) stats.stutter.push({ t: now, px: err });
+    }
+    for(const e of Array.from(drawPrev.keys())) if(!live.has(e)) drawPrev.delete(e);
+  }
+  NET.readout = function(){
+    const L = linkApi();
+    if(!L) return '';
+    const now = performance.now();
+    pruneStats(now);
+    return L.readoutLine(L.summarize(stats, now));
+  };
   NET.tick = function(dt){
     sendInput();
     ease(dt);
+    const now = performance.now();
+    stats.frames.push(now);
+    sampleSmooth(dt);
+    pingAcc += dt;
+    if(pingAcc >= 0.4){
+      pingAcc = 0;
+      pingSeq += 1;
+      sendRaw(ws, { t: 'ping', id: pingSeq, t0: now });
+    }
     if(D.player) D.followCam(dt);
     publish();
   };
@@ -399,18 +518,141 @@
       ents: ents,
       camx: D.cam.x, camy: D.cam.y, zoom: D.cam.zoom, W: D.W, H: D.H,
       humans: lastHumans,
+      link: typeof NET.readout === 'function' ? NET.readout() : '',
     };
+  }
+  function simKeep(){
+    if(!sim || !sim.lobby || !sim.sock || sim.sock.readyState !== 1) return;
+    const you = sim.lobby.you || {};
+    if(sim.stay){
+      if(!you.ready) sendRaw(sim.sock, { t: 'ready', ready: true, cls: 'assault', gun: 'rifle' });
+      return;
+    }
+    const host = (sim.lobby.players || []).find(function(p){ return p.host; });
+    const hostTeam = host ? host.team : 1;
+    if(you.team !== hostTeam) sendRaw(sim.sock, { t: 'team', team: hostTeam, cls: 'assault', gun: 'rifle' });
+    else if(!you.ready) sendRaw(sim.sock, { t: 'ready', ready: true, cls: 'assault', gun: 'rifle' });
+  }
+  function onSim(m){
+    if(!sim) return;
+    if(m.t === 'err'){
+      if(sim.lobby && /full|toy bots|defend the fort|attacking waves/i.test(m.error || '')){ sim.stay = true; return; }
+      status(m.error || 'The simulated player could not join.');
+      return;
+    }
+    if(m.t === 'lobby'){ sim.lobby = m; simKeep(); return; }
+    if(m.t === 'snap'){
+      if(typeof m.n === 'number' && sim.lastN && m.n <= sim.lastN) return;
+      if(typeof m.n === 'number') sim.lastN = m.n;
+      sim.snap = m;
+      if(!sim.timer) sim.timer = setInterval(simThink, 1000 / 30);
+    }
+  }
+  function simThink(){
+    if(!sim || !sim.snap || !sim.snap.you || !sim.sock || sim.sock.readyState !== 1) return;
+    const me = sim.snap.you;
+    if(me.dead) return;
+    const ents = sim.snap.ents || [];
+    let foe = null;
+    for(let i = 0; i < ents.length; i++){
+      const e = ents[i];
+      if(e && e.team !== me.team && !e.dead){ foe = e; break; }
+    }
+    const t = Date.now() / 1000;
+    let ux = Math.cos(t * 0.85), uy = Math.sin(t * 0.65);
+    let aim = Math.atan2(uy, ux);
+    let fire = (Math.floor(t * 2) % 5) === 0;
+    if(foe){
+      aim = Math.atan2(foe.y - me.y, foe.x - me.x);
+      const dist = Math.hypot(foe.x - me.x, foe.y - me.y);
+      const want = dist > 200 ? aim : aim + 1.35;
+      ux = Math.cos(want);
+      uy = Math.sin(want);
+      fire = dist < 520;
+    }
+    sendRaw(sim.sock, {
+      t: 'in',
+      u: uy < -0.28, d: uy > 0.28, l: ux < -0.28, r: ux > 0.28,
+      aim: aim, aimHold: !!foe, fire: fire,
+      tx: me.x + Math.cos(aim) * 260, ty: me.y + Math.sin(aim) * 260,
+    });
+  }
+  function addSim(){
+    if(sim || !NET.code) return;
+    const url = ($('netServer').value || '').trim();
+    let sock;
+    try { sock = new WebSocket(url); }
+    catch(e){ status('That server address is not valid.'); return; }
+    sim = { sock: sock, snap: null, lobby: null, timer: null, teamTimer: null, lastN: 0, stay: false };
+    const btn = $('netSim');
+    if(btn){ btn.disabled = true; btn.textContent = 'Simulated player in'; }
+    sock.onopen = function(){
+      sendRaw(sock, { t: 'join', code: NET.code, name: 'Sim', cls: 'assault', gun: 'rifle' });
+    };
+    sock.onmessage = function(ev){ takeMessage(ev.data, onSim); };
+    sock.onerror = function(){ status('The simulated player could not reach the server.'); };
+    sock.onclose = function(){ if(sim && sim.sock === sock) stopSim(); };
+    sim.teamTimer = setInterval(function(){
+      if(!sim || !sim.sock || sim.sock.readyState !== 1) return;
+      if(!sim.lobby){
+        sendRaw(sim.sock, { t: 'join', code: NET.code, name: 'Sim', cls: 'assault', gun: 'rifle' });
+        sendRaw(sim.sock, { t: 'team', team: 1, cls: 'assault', gun: 'rifle' });
+        sendRaw(sim.sock, { t: 'ready', ready: true, cls: 'assault', gun: 'rifle' });
+        return;
+      }
+      simKeep();
+    }, 450);
+  }
+  function syncLinkButtons(){
+    document.querySelectorAll('[data-link]').forEach(function(b){
+      b.classList.toggle('on', b.dataset.link === NET.linkName);
+    });
+    const custom = NET.linkName === 'custom';
+    ['netDelay', 'netJitter', 'netLoss'].forEach(function(id){
+      const el = $(id);
+      if(el) el.disabled = !custom;
+    });
+  }
+  function bindLink(){
+    document.querySelectorAll('[data-link]').forEach(function(b){
+      b.onclick = function(){ NET.linkName = b.dataset.link || 'off'; syncLinkButtons(); };
+    });
+    function num(id, key, fallback){
+      const el = $(id);
+      if(!el) return;
+      const read = function(){
+        const v = Number(el.value);
+        NET.linkCustom[key] = isFinite(v) ? v : fallback;
+      };
+      el.oninput = read;
+      el.onchange = read;
+    }
+    num('netDelay', 'delay', 40);
+    num('netJitter', 'jitter', 15);
+    num('netLoss', 'loss', 1);
+    syncLinkButtons();
   }
 
   $('netServer').value = defaultServer();
   $('netHost').onclick = function(){
+    NET.wantSim = false;
     const k = kit();
-    connect(function(sock){ sock.send(JSON.stringify({ t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map })); });
+    connect(function(sock){ sendRaw(sock, { t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map }); });
+  };
+  const hostSim = $('netHostSim');
+  if(hostSim) hostSim.onclick = function(){
+    NET.wantSim = true;
+    const k = kit();
+    connect(function(sock){ sendRaw(sock, { t: 'host', name: k.name || 'Host', cls: k.cls, gun: k.gun, map: k.map }); });
   };
   $('netJoin').onclick = function(){
+    NET.wantSim = false;
     const k = kit();
-    connect(function(sock){ sock.send(JSON.stringify({ t: 'join', code: $('netCode').value, name: k.name || 'Guest', cls: k.cls, gun: k.gun })); });
+    connect(function(sock){ sendRaw(sock, { t: 'join', code: $('netCode').value, name: k.name || 'Guest', cls: k.cls, gun: k.gun }); });
   };
+  const simBtn = $('netSim');
+  if(simBtn) simBtn.onclick = function(){ addSim(); };
+  bindLink();
   $('netLeft').onclick = function(){ sendLobby({ t: 'team', team: 1 }); };
   $('netRight').onclick = function(){ sendLobby({ t: 'team', team: 2 }); };
   $('netReady').onclick = function(){
